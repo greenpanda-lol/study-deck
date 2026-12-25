@@ -29,7 +29,15 @@ A prezenterben egy öltönyös alak mondja el az anyagot: szövegbuborékban bes
 
 A feje annak a logója, aki az anyagot készítette. A logókat a **Beállítások → Megjelenítés** oldalon lehet feltölteni, vagy kézzel bemásolni PNG-ként a `data/avatars` mappába: a fájl neve a készítő nevének csupa kisbetűs, ékezet és szóköz nélküli alakja (`claude.png`, `deepseek.png`). Logó nélkül egy beépített fej jelenik meg. Ugyanitt állítható be az is, hogy mindig ugyanaz a logó legyen, vagy ne legyen alak, csak a buborék.
 
-Felolvasás (text-to-speech) nincs bekötve. Minden lépéshez tartozik a kimondandó mondat (`say`), így később egy helyen, a `src/components/player.tsx`-ben hozzáadható.
+Gépen, ahol van hozzá hely, az alak nagyban áll a dia bal oldalán, a buborék mellette jobbra; telefonon a feje és a válla fér el a buborék mellett.
+
+## Felolvasás
+
+Nem kötelező: enélkül is működik minden, csak hang nélkül.
+
+A **Beállítások → Felolvasás** oldalon vehető fel egy felolvasó API (bármelyik ElevenLabs-szerű REST API, kulccsal), és választható ki, melyik hangja mondja a szöveget. A generáláskor bepipálható, hogy az adott anyaghoz készüljön-e felolvasás is; egy már elkészült anyagnál a lejátszó alján lévő gombbal utólag is kérhető. A felolvasás a háttérben készül lépésenként, a lejátszó addig lekérdezi az állapotát.
+
+Lejátszáskor minden lépés buborékjában megjelenik egy lejátszás/szünet gomb és egy kis alávonás, ami a hanggal szinkronban tölt ki.
 
 ## Fejlesztés
 

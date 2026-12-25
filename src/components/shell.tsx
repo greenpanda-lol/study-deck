@@ -13,6 +13,7 @@ type Topic = { id: string; subject_id: string; name: string };
 const SETTINGS = [
   ["/beallitasok/megjelenites", "Megjelenítés", "display"],
   ["/beallitasok/ai-modell", "AI modell", "model"],
+  ["/beallitasok/felolvasas", "Felolvasás", "speaker"],
   ["/beallitasok/instrukciok", "Instrukciók", "pen"],
 ] as const;
 

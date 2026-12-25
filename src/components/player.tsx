@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Deck } from "@/lib/materials";
+import { send } from "./dialogs";
 import { Icon } from "./icons";
 import { Presenter, poseFor } from "./presenter";
 
@@ -10,6 +12,7 @@ type Slide = Deck["slides"][number];
 type Target = NonNullable<Slide["steps"][number]["target"]>;
 /** Labels are fractions of the cropped figure. */
 export type PlayerFigure = { src: string; caption: string; ratio: number; labels: { text: string; x: number; y: number }[] };
+export type AudioStatus = "" | "generating" | "done" | "error";
 
 /** Slides may use **bold** and nothing else. */
 const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
@@ -23,9 +26,12 @@ type PlayerProps = {
   head: string | null;
   /** False hides the figure, leaving only the speech bubble. */
   withFigure: boolean;
+  materialId: string;
+  audioStatus: AudioStatus;
+  audioError: string;
 };
 
-export function Player({ title, slides, figures, backHref, head, withFigure }: PlayerProps) {
+export function Player({ title, slides, figures, backHref, head, withFigure, materialId, audioStatus, audioError }: PlayerProps) {
   const [at, setAt] = useState({ slide: 0, step: 0 });
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -71,7 +77,9 @@ export function Player({ title, slides, figures, backHref, head, withFigure }: P
     return () => watch.disconnect();
   }, [slide, target, figures]);
 
-  // Reading the step aloud would start here: step.say holds the sentence.
+  const audioUrl = step && audioStatus === "done" ? `/api/materials/${materialId}/speech/${at.slide}-${at.step}` : null;
+  const [playing, progress, toggleAudio] = useSpeech(audioUrl);
+
   return (
     <div className="player" data-figure={withFigure}>
       <header className="player-bar">
@@ -82,6 +90,11 @@ export function Player({ title, slides, figures, backHref, head, withFigure }: P
       <div className="player-progress" aria-hidden="true">
         {slides.map((_, i) => <i key={i} style={{ "--p": i < at.slide ? 1 : i > at.slide ? 0 : (at.step + 1) / count(i) } as React.CSSProperties} />)}
       </div>
+      {audioStatus !== "done" && (
+        <div className="speech-bar">
+          <SpeechButton materialId={materialId} status={audioStatus} error={audioError} />
+        </div>
+      )}
       <div className="stage" ref={stage} onClick={() => !getSelection()?.toString() && go(1)}>
         <div className="slide" ref={content} key={at.slide} data-split={slide.blocks.length > 1 && slide.blocks.some((b) => b.type === "figure")}>
           <h1>{slide.title}</h1>
@@ -100,7 +113,19 @@ export function Player({ title, slides, figures, backHref, head, withFigure }: P
         </div>
       </div>
       <div className="presenter">
-        {step ? <p className="bubble" aria-live="polite" key={`${at.slide}-${at.step}`}>{rich(step.say)}</p> : <span className="bubble-gap" />}
+        {step ? (
+          <div className="bubble" data-audio={!!audioUrl} key={`${at.slide}-${at.step}`}>
+            <p aria-live="polite">{rich(step.say)}</p>
+            {audioUrl && (
+              <>
+                <button type="button" className="icon-btn bubble-play" onClick={toggleAudio} aria-label={playing ? "Szünet" : "Lejátszás"}>
+                  <Icon name={playing ? "pause" : "play"} />
+                </button>
+                <span className="bubble-progress" aria-hidden="true"><span style={{ "--p": progress } as React.CSSProperties} /></span>
+              </>
+            )}
+          </div>
+        ) : <span className="bubble-gap" />}
         {withFigure && (
           <div className="presenter-stand">
             <Presenter pose={poseFor(at.slide, at.step, !!target)} head={head} talking={`${at.slide}-${at.step}`} />
@@ -109,6 +134,72 @@ export function Player({ title, slides, figures, backHref, head, withFigure }: P
       </div>
       <button type="button" className="step-btn nav-back" onClick={() => go(-1)} disabled={first} aria-label="Vissza"><Icon name="back" /></button>
       <button type="button" className="step-btn nav-next" onClick={() => go(1)} disabled={last} aria-label="Tovább"><Icon name="chevron" /></button>
+    </div>
+  );
+}
+
+/** Plays `url` from the start whenever it changes, and reports progress for the bubble's underline. */
+function useSpeech(url: string | null): [boolean, number, () => void] {
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    setProgress(0);
+    audio.current = null;
+    if (!url) return;
+    const a = new Audio(url);
+    audio.current = a;
+    const onTime = () => setProgress(a.duration ? a.currentTime / a.duration : 0);
+    a.addEventListener("timeupdate", onTime);
+    a.addEventListener("play", () => setPlaying(true));
+    a.addEventListener("pause", () => setPlaying(false));
+    a.play().catch(() => {});
+    return () => { a.pause(); a.removeEventListener("timeupdate", onTime); };
+  }, [url]);
+
+  const toggle = useCallback(() => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused) a.play().catch(() => {});
+    else a.pause();
+  }, []);
+
+  return [playing, progress, toggle];
+}
+
+/** Offers to read the material aloud, and polls while that is in progress. */
+function SpeechButton({ materialId, status, error }: { materialId: string; status: AudioStatus; error: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [localError, setLocalError] = useState("");
+
+  useEffect(() => {
+    if (status !== "generating") return;
+    const timer = setInterval(() => router.refresh(), 2500);
+    return () => clearInterval(timer);
+  }, [status, router]);
+
+  if (status === "generating") return <p className="speech-note" role="status">Felolvasás készül…</p>;
+
+  const start = async () => {
+    setBusy(true);
+    setLocalError("");
+    try {
+      await send(`/api/materials/${materialId}/speech`, "POST");
+      router.refresh();
+    } catch (e) {
+      setLocalError((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="speech-note">
+      <button type="button" className="btn btn-quiet small-btn" disabled={busy} onClick={start}>
+        <Icon name="speaker" />{status === "error" ? "Felolvasás újra" : "Felolvasás hozzáadása"}
+      </button>
+      {(localError || (status === "error" && error)) && <span className="error" role="alert">{localError || error}</span>}
     </div>
   );
 }

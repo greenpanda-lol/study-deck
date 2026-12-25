@@ -40,6 +40,9 @@ export default async function MaterialPage({ params }: Props) {
         backHref={`/temakor/${project.id}`}
         head={headFor(material.origin)}
         withFigure={getHead() !== "none"}
+        materialId={material.id}
+        audioStatus={material.audio_status}
+        audioError={material.audio_error}
       />
     </main>
   );

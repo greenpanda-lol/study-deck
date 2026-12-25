@@ -89,6 +89,16 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX materials_project ON materials(project_id);`,
+  `CREATE TABLE tts_providers (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     base_url TEXT NOT NULL,
+     api_key TEXT NOT NULL,
+     voices TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   ) STRICT;
+   ALTER TABLE materials ADD COLUMN audio_status TEXT NOT NULL DEFAULT '';
+   ALTER TABLE materials ADD COLUMN audio_error TEXT NOT NULL DEFAULT '';`,
 ];
 
 // Kept on globalThis so dev-mode reloads reuse one connection, until a migration is added.
@@ -105,7 +115,8 @@ export function db(): DatabaseSync {
   }
   // Background work does not survive a restart, so nothing may stay "in progress".
   conn.exec(`UPDATE pages SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'reading';
-             UPDATE materials SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'generating';`);
+             UPDATE materials SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'generating';
+             UPDATE materials SET audio_status = 'error', audio_error = 'A szerver közben újraindult.' WHERE audio_status = 'generating';`);
   store.__studyDbVersion = MIGRATIONS.length;
   return (store.__studyDb = conn);
 }
@@ -168,6 +179,8 @@ export type Material = {
   data: string;
   origin: string;
   created_at: number;
+  audio_status: "" | "generating" | "done" | "error";
+  audio_error: string;
 };
 
 // node:sqlite rows have a null prototype, which React cannot pass to client components.
@@ -243,7 +256,9 @@ export const getFigure = (id: string) => {
 export const listMaterials = (projectId: string) =>
   rows<Omit<Material, "data">>(
     db()
-      .prepare("SELECT id, project_id, type, title, status, error, origin, created_at FROM materials WHERE project_id = ? ORDER BY created_at DESC, rowid DESC")
+      .prepare(
+        "SELECT id, project_id, type, title, status, error, origin, created_at, audio_status, audio_error FROM materials WHERE project_id = ? ORDER BY created_at DESC, rowid DESC",
+      )
       .all(projectId),
   );
 

@@ -10,5 +10,5 @@ export const POST = write<Ctx>(async (req, { params }) => {
   const choice = resolveChoice(body);
   if (!choice) throw new ApiError(400, "Válassz modellt. API-t a Beállítások › AI modell oldalon adhatsz hozzá.");
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 2000) : "";
-  return startGenerating((await params).id, body.type, choice, note);
+  return startGenerating((await params).id, body.type, choice, note, body.tts === true);
 });

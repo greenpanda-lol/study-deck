@@ -7,6 +7,7 @@ import { cover } from "@/components/notebook";
 import { Workspace } from "@/components/workspace";
 import { getProject, getSubject, listMaterials, listSources } from "@/lib/db";
 import { getChoice, listPublicProviders } from "@/lib/providers";
+import { getTtsChoice } from "@/lib/tts";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -35,6 +36,7 @@ export default async function TopicPage({ params }: Props) {
         providers={listPublicProviders()}
         generator={getChoice("generator")}
         hasReader={!!getChoice("reader")}
+        ttsReady={!!getTtsChoice()}
       />
     </main>
   );

@@ -239,6 +239,8 @@ li[data-dragging="true"] { position: relative; z-index: 1; }
 .segments label { display: flex; align-items: center; gap: .625rem; min-height: 2.875rem; padding: 0 .875rem; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; }
 .segments label:has(:checked) { border-color: var(--cover); background: color-mix(in srgb, var(--cover) 10%, var(--surface)); font-weight: 600; }
 .segments input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--cover); }
+.check { display: flex; align-items: center; gap: .625rem; font-weight: 400; cursor: pointer; }
+.check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--cover); }
 
 .types { display: grid; gap: .5rem; }
 .type { position: relative; display: flex; gap: .875rem; padding: .75rem .875rem; border: 1px solid var(--line); border-radius: .5rem; }
@@ -258,6 +260,7 @@ label.type { cursor: pointer; }
 .source-size[data-bad="true"] { color: var(--danger); }
 .material-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: .5rem; background: var(--cover); color: #fff; }
 .material-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.material-name .icon { width: 1rem; height: 1rem; margin-left: .375rem; vertical-align: -.125em; color: var(--muted); }
 [aria-busy="true"] .material-icon { animation: pulse 1.4s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { [aria-busy="true"] .material-icon { animation: none; } }
@@ -302,11 +305,12 @@ label.type { cursor: pointer; }
 .player {
   position: fixed; z-index: 5; inset: 0; display: grid; background: var(--surface);
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "bar bar bar" "prog prog prog" "stage stage stage" "back presenter next";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar bar bar" "prog prog prog" "speech speech speech" "stage stage stage" "back presenter next";
 }
 .player-bar { grid-area: bar; }
 .player-progress { grid-area: prog; }
+.speech-bar { grid-area: speech; }
 .stage { grid-area: stage; }
 .presenter { grid-area: presenter; }
 .nav-back { grid-area: back; }
@@ -345,9 +349,17 @@ label.type { cursor: pointer; }
 
 /* The presenter: the speech bubble, and next to it the figure that says it. */
 .presenter { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .625rem .25rem calc(env(safe-area-inset-bottom) + .75rem); }
-.bubble { position: relative; flex: 1; min-width: 0; max-width: 46rem; min-height: 5.5rem; padding: .875rem 1.125rem; border-radius: 1rem; background: color-mix(in srgb, var(--cover) 14%, var(--surface)); font-size: 1.0625rem; animation: arrive .25s ease-out; }
+.bubble { position: relative; flex: 1; min-width: 0; max-width: 46rem; min-height: 5.5rem; padding: .875rem 2.625rem .875rem 1.125rem; border-radius: 1rem; background: color-mix(in srgb, var(--cover) 14%, var(--surface)); font-size: 1.0625rem; animation: arrive .25s ease-out; }
 .bubble-gap { flex: 1; min-height: 5.5rem; }
 .player[data-figure="true"] .bubble::before { content: ""; position: absolute; left: -.55rem; top: 1.75rem; width: 1.125rem; height: 1.25rem; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 40%); }
+.bubble[data-audio="true"] { padding-bottom: 1.75rem; }
+.bubble-play { position: absolute; top: .5rem; right: .5rem; width: 2rem; height: 2rem; background: color-mix(in srgb, var(--cover) 22%, var(--surface)); color: var(--ink); }
+.bubble-play .icon { width: 1rem; height: 1rem; }
+.bubble-progress { position: absolute; left: 1.125rem; right: 1.125rem; bottom: .625rem; height: .1875rem; border-radius: .125rem; background: var(--line); overflow: hidden; }
+.bubble-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--cover); }
+.speech-bar { display: flex; padding: 0 1rem; }
+.speech-note { display: flex; align-items: center; gap: .625rem; color: var(--muted); font-size: .875rem; }
+.speech-note .error { font-size: .875rem; }
 .step-btn { display: grid; place-items: center; align-self: center; flex: none; width: 3rem; min-height: 3rem; margin: 0 .5rem calc(env(safe-area-inset-bottom) + .125rem); border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
 .nav-back { margin-left: calc(env(safe-area-inset-left) + .75rem); }
 .nav-next { margin-right: calc(env(safe-area-inset-right) + .75rem); }
@@ -384,19 +396,22 @@ label.type { cursor: pointer; }
 @keyframes breathe { from { transform: translateY(0); } to { transform: translateY(-5px); } }
 @keyframes nod { 0% { transform: rotate(0); } 35% { transform: rotate(-3.5deg); } 70% { transform: rotate(2deg); } to { transform: rotate(0); } }
 
-/* With room to stand, the figure moves to the left of the slide. */
+/* With room to stand, the figure grows large at the left of the slide, with the bubble beside it. */
 @media (min-width: 64rem) {
   .player[data-figure="true"] {
-    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) auto;
-    grid-template-areas: "bar bar bar" "prog prog prog" "presenter stage stage" "presenter back next";
+    grid-template-columns: clamp(21rem, 40vw, 36rem) minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar bar" "prog prog prog" "speech speech speech" "presenter stage stage" "presenter back next";
   }
-  .player[data-figure="true"] .presenter { flex-direction: column; justify-content: flex-end; align-items: stretch; gap: .75rem; padding: 0 0 1.25rem calc(env(safe-area-inset-left) + 1rem); container-type: size; }
-  .player[data-figure="true"] .bubble { flex: none; max-width: none; }
-  .player[data-figure="true"] .bubble::before { left: 2.25rem; top: auto; bottom: -.7rem; width: 1.5rem; height: .75rem; clip-path: polygon(0 0, 100% 0, 30% 100%); }
-  /* As tall as the column allows, so the bubble always sits just above the head. */
+  .player[data-figure="true"] .presenter {
+    flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 1.25rem;
+    padding: 1.5rem 1rem 1.25rem calc(env(safe-area-inset-left) + 1.25rem);
+    container-type: size;
+  }
+  .player[data-figure="true"] .bubble { flex: 1; max-width: none; margin-top: 11cqh; }
+  /* As big as the column allows, with room on the right for the bubble. */
   .player[data-figure="true"] .presenter-stand {
-    order: 0; flex: none; overflow: visible; margin-inline: auto; width: auto; aspect-ratio: 230 / 420;
-    height: min(calc(100cqh - 8rem), calc(100cqw * 420 / 230));
+    order: -1; flex: none; overflow: visible; width: auto; aspect-ratio: 230 / 420;
+    height: min(calc(100cqh - 1rem), calc(46cqw * 420 / 230));
   }
   .player[data-figure="true"] .presenter-art { width: 100%; height: 100%; margin: 0; --al: var(--la); --bl: var(--lb); --ar: var(--ra); --br: var(--rb); }
   .player[data-figure="true"] .nav-back { margin-left: 1.25rem; }

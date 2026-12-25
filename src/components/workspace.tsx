@@ -33,10 +33,11 @@ type Props = {
   providers: PublicProvider[];
   generator: Choice | null;
   hasReader: boolean;
+  ttsReady: boolean;
 };
 
 /** Phones show one panel at a time with tabs; wide screens show all three side by side. */
-export function Workspace({ projectId, sources, materials, providers, generator, hasReader }: Props) {
+export function Workspace({ projectId, sources, materials, providers, generator, hasReader, ttsReady }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(materials.length ? "results" : "sources");
   const busy = sources.some((s) => s.reading) || materials.some((m) => m.status === "generating");
@@ -62,6 +63,7 @@ export function Workspace({ projectId, sources, materials, providers, generator,
           reading={sources.some((s) => s.reading)}
           providers={providers}
           generator={generator}
+          ttsReady={ttsReady}
           onStarted={() => setTab("results")}
         />
         <Results materials={materials} />
@@ -215,10 +217,27 @@ function Sources({ projectId, sources, hasReader }: { projectId: string; sources
   );
 }
 
-function Create({ projectId, ready, reading, providers, generator, onStarted }: { projectId: string; ready: boolean; reading: boolean; providers: PublicProvider[]; generator: Choice | null; onStarted: () => void }) {
+function Create({
+  projectId,
+  ready,
+  reading,
+  providers,
+  generator,
+  ttsReady,
+  onStarted,
+}: {
+  projectId: string;
+  ready: boolean;
+  reading: boolean;
+  providers: PublicProvider[];
+  generator: Choice | null;
+  ttsReady: boolean;
+  onStarted: () => void;
+}) {
   const router = useRouter();
   const [type, setType] = useState<MaterialType>("prezenter");
   const [choice, setChoice] = useState(generator);
+  const [tts, setTts] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -228,7 +247,7 @@ function Create({ projectId, ready, reading, providers, generator, onStarted }: 
     setBusy(true);
     setError("");
     try {
-      await send(`/api/projects/${projectId}/materials`, "POST", { type, note: new FormData(form).get("note"), ...choice });
+      await send(`/api/projects/${projectId}/materials`, "POST", { type, note: new FormData(form).get("note"), tts, ...choice });
       router.refresh();
       onStarted();
     } catch (err) {
@@ -265,6 +284,12 @@ function Create({ projectId, ready, reading, providers, generator, onStarted }: 
           <>
             <ModelSelect label="Modell" providers={providers} value={choice} onChange={setChoice} />
             {!ready && <p className="muted small">{reading ? "A források beolvasása után indítható." : "Előbb tölts fel és olvass be legalább egy forrást."}</p>}
+            {ttsReady && (
+              <label className="check">
+                <input type="checkbox" checked={tts} onChange={(e) => setTts(e.target.checked)} />
+                Felolvasás (text-to-speech) készítése is
+              </label>
+            )}
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn" disabled={busy || !ready || reading || !choice}>Elkészítés</button>
           </>
@@ -289,7 +314,7 @@ function Results({ materials }: { materials: MaterialRow[] }) {
             <>
               <span className="material-icon"><Icon name={m.type} /></span>
               <span className="source-text">
-                <span className="material-name">{m.title}</span>
+                <span className="material-name">{m.title}{m.audio_status === "done" && <Icon name="speaker" />}</span>
                 <span className="source-size" data-bad={m.status === "error"}>
                   {m.status === "generating" ? `Készül… (${m.origin})` : m.status === "error" ? m.error : m.origin}
                 </span>

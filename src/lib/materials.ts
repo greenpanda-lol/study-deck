@@ -5,6 +5,7 @@ import { db, type Figure, getMaterial, getProject, listFigures, listPages, listS
 import { instructionBlock } from "./instructions";
 import { askJson } from "./llm";
 import type { Choice } from "./providers";
+import { startSpeaking } from "./tts";
 
 const id = z.string().min(1).max(60).optional().describe("Needed only if a step points at this block; unique within the slide");
 const block = z.discriminatedUnion("type", [
@@ -115,7 +116,7 @@ export function saveMaterial(m: { id?: string; projectId: string; type: Material
 export const TYPE_NAMES: Record<MaterialType, string> = { prezenter: "Prezenter", prezentacio: "Prezentáció" };
 
 /** Adds a placeholder and generates in the background; the page polls until it is ready. */
-export function startGenerating(projectId: string, type: MaterialType, choice: Choice, note: string) {
+export function startGenerating(projectId: string, type: MaterialType, choice: Choice, note: string, tts: boolean) {
   if (!getProject(projectId)) throw new ApiError(404, "Ez a témakör már nem létezik.");
   const content = topicContent(projectId);
   if (!content.some((s) => s.pages.some((p) => p.text.trim())))
@@ -137,7 +138,15 @@ Example of one slide: {"title":"A sejt","blocks":[{"type":"list","id":"reszek","
   void askJson(choice, [{ role: "system", content: system }, { role: "user", content: user }], (v) => checkDeck(v, type, figures))
     .then((deck) => {
       // Deleted while it was being made: do not bring it back.
-      if (getMaterial(key)) saveMaterial({ id: key, projectId, type, origin: choice.model, deck });
+      if (!getMaterial(key)) return;
+      saveMaterial({ id: key, projectId, type, origin: choice.model, deck });
+      if (tts) {
+        try {
+          startSpeaking(key);
+        } catch (e) {
+          console.error(e);
+        }
+      }
     })
     .catch((e) => {
       console.error(e);
