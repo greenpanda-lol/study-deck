@@ -4,7 +4,7 @@ import { cover } from "@/components/notebook";
 import { Player, type PlayerFigure } from "@/components/player";
 import { Timeline } from "@/components/timeline";
 import { getHead, headFor } from "@/lib/avatars";
-import { getMaterial, getPage, getProject, getSubject } from "@/lib/db";
+import { getMaterial, getPage, getProject, getSubject, listReadings } from "@/lib/db";
 import { figureUrl } from "@/lib/figure-url";
 import { type Deck, type Timeline as TimelineData, topicFigures } from "@/lib/materials";
 
@@ -58,8 +58,7 @@ export default async function MaterialPage({ params }: Props) {
         head={headFor(material.origin)}
         withFigure={getHead() !== "none"}
         materialId={material.id}
-        audioStatus={material.audio_status}
-        audioError={material.audio_error}
+        readings={listReadings(material.id)}
       />
     </main>
   );

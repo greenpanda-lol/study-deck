@@ -43,6 +43,7 @@ const SUBJECT: Record<IconKey, ReactNode> = {
 
 const UI = {
   menu: <path d="M4 6.500h16M4 12h16M4 17.500h16" />,
+  more: <path d="M6 12.01h.01M12 12.01h.01M18 12.01h.01" strokeWidth="3" />,
   chevron: <path d="m9 5.500 6.500 6.500L9 18.500" />,
   grid: <path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z" />,
   sort: <path d="M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4" />,

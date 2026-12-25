@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Reading } from "@/lib/db";
 import type { Deck } from "@/lib/materials";
 import { send } from "./dialogs";
 import { Icon } from "./icons";
@@ -12,7 +13,6 @@ type Slide = Deck["slides"][number];
 type Target = NonNullable<Slide["steps"][number]["target"]>;
 /** Labels are fractions of the cropped figure. */
 export type PlayerFigure = { src: string; caption: string; ratio: number; labels: { text: string; x: number; y: number }[] };
-export type AudioStatus = "" | "generating" | "done" | "error";
 
 /** Slides may use **bold** and nothing else. */
 export const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
@@ -27,14 +27,15 @@ type PlayerProps = {
   /** False hides the figure, leaving only the speech bubble. */
   withFigure: boolean;
   materialId: string;
-  audioStatus: AudioStatus;
-  audioError: string;
+  /** Oldest first; a material may have several, kept side by side. */
+  readings: Reading[];
 };
 
-export function Player({ title, slides, figures, backHref, head, withFigure, materialId, audioStatus, audioError }: PlayerProps) {
+export function Player({ title, slides, figures, backHref, head, withFigure, materialId, readings }: PlayerProps) {
   const [at, setAt] = useState({ slide: 0, step: 0 });
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [chosenReading, setChosenReading] = useState<string | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const slide = slides[at.slide];
@@ -43,6 +44,10 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
   const count = (i: number) => Math.max(1, slides[i].steps.length);
   const first = at.slide === 0 && at.step === 0;
   const last = at.slide === slides.length - 1 && at.step === count(at.slide) - 1;
+  const reading =
+    (chosenReading && readings.find((r) => r.id === chosenReading)) ||
+    readings.findLast((r) => r.status === "done") ||
+    readings.at(-1);
 
   const go = useCallback((dir: 1 | -1) => {
     setAt((p) => {
@@ -78,7 +83,7 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
     return () => watch.disconnect();
   }, [slide, target, figures]);
 
-  const audioUrl = step && audioStatus === "done" ? `/api/materials/${materialId}/speech/${at.slide}-${at.step}` : null;
+  const audioUrl = step && reading?.status === "done" ? `/api/materials/${materialId}/speech/${reading.id}/${at.slide}-${at.step}` : null;
   const [playing, progress, toggleAudio] = useSpeech(audioUrl, autoAdvance && !last ? () => {
     setTimeout(() => go(1), 1500);
   } : undefined);
@@ -94,7 +99,14 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
         {slides.map((_, i) => <i key={i} style={{ "--p": i < at.slide ? 1 : i > at.slide ? 0 : (at.step + 1) / count(i) } as React.CSSProperties} />)}
       </div>
       <div className="speech-bar">
-        <SpeechButton materialId={materialId} status={audioStatus} error={audioError} />
+        <ReadingMenu
+          materialId={materialId}
+          readings={readings}
+          selected={reading ?? null}
+          onSelect={setChosenReading}
+          playing={!!audioUrl && playing}
+          onPlay={toggleAudio}
+        />
       </div>
       <div className="stage" ref={stage} onClick={() => !getSelection()?.toString() && go(1)}>
         <div className="slide" ref={content} key={at.slide} data-split={slide.blocks.length > 1 && slide.blocks.some((b) => b.type === "figure")}>
@@ -179,23 +191,48 @@ function useSpeech(url: string | null, onEnd?: () => void): [boolean, number, ()
   return [playing, progress, toggle];
 }
 
-/** Offers to read the material aloud, and polls while that is in progress. */
-function SpeechButton({ materialId, status, error }: { materialId: string; status: AudioStatus; error: string }) {
+/**
+ * Offers to listen to the material, defaulting to the newest reading; a menu lists every saved
+ * reading (none are ever thrown away) and offers to make another one. Polls while one is generating.
+ */
+function ReadingMenu({
+  materialId,
+  readings,
+  selected,
+  onSelect,
+  playing,
+  onPlay,
+}: {
+  materialId: string;
+  readings: Reading[];
+  selected: Reading | null;
+  onSelect: (id: string) => void;
+  playing: boolean;
+  onPlay: () => void;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [localError, setLocalError] = useState("");
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (status !== "generating") return;
+    if (!readings.some((r) => r.status === "generating")) return;
     const timer = setInterval(() => router.refresh(), 2500);
     return () => clearInterval(timer);
-  }, [status, router]);
+  }, [readings, router]);
 
-  if (status === "generating") return <p className="speech-note" role="status">Felolvasás készül…</p>;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    addEventListener("mousedown", onDown);
+    return () => removeEventListener("mousedown", onDown);
+  }, [open]);
 
-  const start = async () => {
+  const create = async () => {
     setBusy(true);
     setLocalError("");
+    setOpen(false);
     try {
       await send(`/api/materials/${materialId}/speech`, "POST");
       router.refresh();
@@ -205,13 +242,55 @@ function SpeechButton({ materialId, status, error }: { materialId: string; statu
     setBusy(false);
   };
 
-  const label = status === "done" ? "Felolvasás újragenerálása" : status === "error" ? "Felolvasás újra" : "Felolvasás hozzáadása";
+  if (!readings.length) {
+    return (
+      <div className="speech-note">
+        <button type="button" className="btn btn-quiet small-btn" disabled={busy} onClick={create}>
+          <Icon name="speaker" />Felolvasás készítése
+        </button>
+        {localError && <span className="error" role="alert">{localError}</span>}
+      </div>
+    );
+  }
+
   return (
-    <div className="speech-note">
-      <button type="button" className="btn btn-quiet small-btn" disabled={busy} onClick={start}>
-        <Icon name="speaker" />{label}
+    <div className="speech-note reading-menu" ref={box}>
+      {selected?.status === "generating" ? (
+        <p className="speech-note" role="status">Felolvasás készül…</p>
+      ) : (
+        <button type="button" className="btn btn-quiet small-btn" onClick={onPlay} disabled={selected?.status !== "done"}>
+          <Icon name={playing ? "pause" : "speaker"} />Felolvasás
+        </button>
+      )}
+      <button type="button" className="icon-btn" aria-label="Felolvasások" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="more" />
       </button>
-      {(localError || (status === "error" && error)) && <span className="error" role="alert">{localError || error}</span>}
+      {open && (
+        <div className="reading-list" role="menu">
+          <button type="button" role="menuitem" disabled={busy} onClick={create}>
+            <Icon name="plus" />Új felolvasás készítése
+          </button>
+          <hr />
+          {readings.map((r, i) => (
+            <button
+              key={r.id}
+              type="button"
+              role="menuitem"
+              data-active={r.id === selected?.id}
+              disabled={r.status !== "done"}
+              onClick={() => { onSelect(r.id); setOpen(false); }}
+            >
+              <Icon name={r.status === "error" ? "close" : r.status === "generating" ? "speaker" : "check"} />
+              {i + 1}. felolvasás
+              {r.status === "generating" && <span className="muted"> — készül…</span>}
+              {r.status === "error" && <span className="muted"> — nem sikerült</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {(localError || (selected?.status === "error" && selected.error)) && (
+        <span className="error" role="alert">{localError || selected?.error}</span>
+      )}
     </div>
   );
 }

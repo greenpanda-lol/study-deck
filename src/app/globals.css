@@ -368,6 +368,40 @@ label.type { cursor: pointer; }
 .speech-bar { display: flex; padding: 0 1rem; }
 .speech-note { display: flex; align-items: center; gap: .625rem; color: var(--muted); font-size: .875rem; }
 .speech-note .error { font-size: .875rem; }
+.reading-menu { position: relative; }
+.reading-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + .5rem);
+  left: 0;
+  min-width: 13rem;
+  padding: .375rem;
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: var(--surface);
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .15);
+  display: flex;
+  flex-direction: column;
+}
+.reading-list button {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .5rem .625rem;
+  border: none;
+  border-radius: .5rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.reading-list button:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.reading-list button:disabled { color: var(--muted); cursor: default; }
+.reading-list button[data-active="true"] { background: color-mix(in srgb, var(--cover) 14%, transparent); color: var(--cover); }
+.reading-list button .icon { width: 1.125rem; height: 1.125rem; flex: none; }
+.reading-list hr { margin: .25rem .375rem; border: none; border-top: 1px solid var(--line); }
 .step-btn { display: grid; place-items: center; align-self: center; flex: none; width: 3rem; min-height: 3rem; margin: 0 .5rem calc(env(safe-area-inset-bottom) + .125rem); border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
 .nav-back { margin-left: calc(env(safe-area-inset-left) + .75rem); }
 .nav-next { margin-right: calc(env(safe-area-inset-right) + .75rem); }

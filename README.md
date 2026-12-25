@@ -41,7 +41,7 @@ Az események nagy, évszám-szerű dátumokként sorakoznak egy fénylő vízsz
 
 Nem kötelező: enélkül is működik minden, csak hang nélkül.
 
-A **Beállítások → Felolvasás** oldalon vehető fel egy felolvasó API (bármelyik ElevenLabs-szerű REST API, kulccsal), és választható ki, melyik hangja mondja a szöveget. A generáláskor bepipálható, hogy az adott anyaghoz készüljön-e felolvasás is; egy már elkészült anyagnál a lejátszó alján lévő gombbal utólag is kérhető. A felolvasás a háttérben készül lépésenként, a lejátszó addig lekérdezi az állapotát.
+A **Beállítások → Felolvasás** oldalon vehető fel egy felolvasó API (bármelyik ElevenLabs-szerű REST API, kulccsal), és választható ki, melyik hangja mondja a szöveget. A generáláskor bepipálható, hogy az adott anyaghoz készüljön-e felolvasás is; egy már elkészült anyagnál a lejátszó tetején lévő gombbal utólag is kérhető. A felolvasás a háttérben készül lépésenként, a lejátszó addig lekérdezi az állapotát. Egy anyaghoz több felolvasás is készülhet egymás után: egyik sem írja felül a másikat, a "⋯" menüben mindegyik külön megmarad és bármelyik újra elindítható.
 
 Lejátszáskor minden lépés buborékjában megjelenik egy lejátszás/szünet gomb és egy kis alávonás, ami a hanggal szinkronban tölt ki.
 

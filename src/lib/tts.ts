@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ApiError } from "./api";
 import { DATA_DIR, db, getMaterial } from "./db";
@@ -168,11 +168,11 @@ export function setTtsChoice(choice: TtsChoice) {
 
 const AUDIO_DIR = path.join(DATA_DIR, "audio");
 const keyOf = (slide: number, step: number) => `${slide}-${step}`;
-const audioPath = (materialId: string, key: string) => path.join(AUDIO_DIR, materialId, `${key}.mp3`);
+const audioPath = (materialId: string, readingId: string, key: string) => path.join(AUDIO_DIR, materialId, readingId, `${key}.mp3`);
 
-export async function readAudio(materialId: string, key: string) {
+export async function readAudio(materialId: string, readingId: string, key: string) {
   if (!/^\d+-\d+$/.test(key)) return null;
-  return readFile(audioPath(materialId, key)).catch(() => null);
+  return readFile(audioPath(materialId, readingId, key)).catch(() => null);
 }
 
 async function speak(choice: TtsChoice, say: string): Promise<Buffer> {
@@ -206,7 +206,10 @@ export function speechKeys(deck: Pick<Deck, "slides">): string[] {
   return deck.slides.flatMap((s, i) => s.steps.flatMap((st, j) => (st.say.trim() ? [keyOf(i, j)] : [])));
 }
 
-/** Reads every step of a finished material aloud in the background; the player polls until it is ready. */
+/**
+ * Reads every step of a finished material aloud in the background, as a new reading alongside
+ * any earlier ones; the player polls until it is ready. Returns the new reading's id.
+ */
 export function startSpeaking(materialId: string) {
   const m = getMaterial(materialId);
   if (!m || m.status !== "done") throw new ApiError(400, "Az anyag még nem készült el.");
@@ -216,23 +219,24 @@ export function startSpeaking(materialId: string) {
   const keys = speechKeys(deck);
   if (!keys.length) throw new ApiError(400, "Ennek az anyagnak nincs felolvasható szövege.");
 
-  db().prepare("UPDATE materials SET audio_status = 'generating', audio_error = '' WHERE id = ?").run(materialId);
+  const readingId = randomUUID();
+  db().prepare("INSERT INTO readings (id, material_id, status, created_at) VALUES (?, ?, 'generating', ?)").run(readingId, materialId, Date.now());
 
   void (async () => {
     try {
-      await rm(path.join(AUDIO_DIR, materialId), { recursive: true, force: true });
-      await mkdir(path.join(AUDIO_DIR, materialId), { recursive: true });
+      await mkdir(path.join(AUDIO_DIR, materialId, readingId), { recursive: true });
       for (const key of keys) {
         // Deleted while it was being read aloud: stop quietly.
         if (!getMaterial(materialId)) return;
         const [i, j] = key.split("-").map(Number);
         const mp3 = await speak(choice, deck.slides[i].steps[j].say);
-        await writeFile(audioPath(materialId, key), mp3);
+        await writeFile(audioPath(materialId, readingId, key), mp3);
       }
-      if (getMaterial(materialId)) db().prepare("UPDATE materials SET audio_status = 'done' WHERE id = ?").run(materialId);
+      if (getMaterial(materialId)) db().prepare("UPDATE readings SET status = 'done' WHERE id = ?").run(readingId);
     } catch (e) {
       console.error(e);
-      if (getMaterial(materialId)) db().prepare("UPDATE materials SET audio_status = 'error', audio_error = ? WHERE id = ?").run((e as Error).message, materialId);
+      if (getMaterial(materialId)) db().prepare("UPDATE readings SET status = 'error', error = ? WHERE id = ?").run((e as Error).message, readingId);
     }
   })();
+  return { id: readingId };
 }

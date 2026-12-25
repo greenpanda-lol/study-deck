@@ -1,4 +1,5 @@
-import { mkdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ColorKey, IconKey } from "./subject-style";
@@ -7,9 +8,10 @@ export const DATA_DIR = path.resolve(
   /* turbopackIgnore: true */ process.env.DATA_DIR ?? "data",
 );
 export const FILES_DIR = path.join(DATA_DIR, "files");
+const AUDIO_DIR = path.join(DATA_DIR, "audio");
 
 // Append only: each entry upgrades the database by one version.
-const MIGRATIONS = [
+const MIGRATIONS: (string | ((conn: DatabaseSync) => void))[] = [
   `CREATE TABLE subjects (
      id TEXT PRIMARY KEY,
      name TEXT NOT NULL,
@@ -100,6 +102,31 @@ const MIGRATIONS = [
    ALTER TABLE materials ADD COLUMN audio_status TEXT NOT NULL DEFAULT '';
    ALTER TABLE materials ADD COLUMN audio_error TEXT NOT NULL DEFAULT '';`,
   `ALTER TABLE tts_providers ADD COLUMN models TEXT NOT NULL DEFAULT '[]';`,
+  // A material can now have several saved readings instead of at most one, so a new one never
+  // erases an older one. Existing finished audio becomes that material's first reading.
+  (conn: DatabaseSync) => {
+    conn.exec(`CREATE TABLE readings (
+                 id TEXT PRIMARY KEY,
+                 material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+                 status TEXT NOT NULL,
+                 error TEXT NOT NULL DEFAULT '',
+                 created_at INTEGER NOT NULL
+               ) STRICT;
+               CREATE INDEX readings_material ON readings(material_id);`);
+    const done = conn.prepare("SELECT id FROM materials WHERE audio_status = 'done'").all() as { id: string }[];
+    for (const { id: materialId } of done) {
+      const readingId = randomUUID();
+      const dir = path.join(AUDIO_DIR, materialId);
+      if (existsSync(dir)) {
+        const tmp = `${dir}__migrating`;
+        renameSync(dir, tmp);
+        mkdirSync(dir, { recursive: true });
+        renameSync(tmp, path.join(dir, readingId));
+      }
+      conn.prepare("INSERT INTO readings (id, material_id, status, created_at) VALUES (?, ?, 'done', ?)").run(readingId, materialId, Date.now());
+    }
+    conn.exec("ALTER TABLE materials DROP COLUMN audio_status; ALTER TABLE materials DROP COLUMN audio_error;");
+  },
 ];
 
 // Kept on globalThis so dev-mode reloads reuse one connection, until a migration is added.
@@ -112,12 +139,22 @@ export function db(): DatabaseSync {
   conn.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   const { user_version } = conn.prepare("PRAGMA user_version").get() as { user_version: number };
   for (let v = user_version; v < MIGRATIONS.length; v++) {
-    conn.exec(`BEGIN; ${MIGRATIONS[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
+    const step = MIGRATIONS[v];
+    conn.exec("BEGIN");
+    try {
+      if (typeof step === "string") conn.exec(step);
+      else step(conn);
+      conn.exec(`PRAGMA user_version = ${v + 1}`);
+      conn.exec("COMMIT");
+    } catch (e) {
+      conn.exec("ROLLBACK");
+      throw e;
+    }
   }
   // Background work does not survive a restart, so nothing may stay "in progress".
   conn.exec(`UPDATE pages SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'reading';
              UPDATE materials SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'generating';
-             UPDATE materials SET audio_status = 'error', audio_error = 'A szerver közben újraindult.' WHERE audio_status = 'generating';`);
+             UPDATE readings SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'generating';`);
   store.__studyDbVersion = MIGRATIONS.length;
   return (store.__studyDb = conn);
 }
@@ -180,9 +217,9 @@ export type Material = {
   data: string;
   origin: string;
   created_at: number;
-  audio_status: "" | "generating" | "done" | "error";
-  audio_error: string;
 };
+/** One recording of a material's steps; a material may have several, side by side. */
+export type Reading = { id: string; material_id: string; status: "generating" | "done" | "error"; error: string; created_at: number };
 
 // node:sqlite rows have a null prototype, which React cannot pass to client components.
 const rows = <T>(r: unknown[]) => r.map((x) => ({ ...(x as object) }) as T);
@@ -255,15 +292,23 @@ export const getFigure = (id: string) => {
 };
 
 export const listMaterials = (projectId: string) =>
-  rows<Omit<Material, "data">>(
+  rows<Omit<Material, "data"> & { has_reading: 0 | 1 }>(
     db()
       .prepare(
-        "SELECT id, project_id, type, title, status, error, origin, created_at, audio_status, audio_error FROM materials WHERE project_id = ? ORDER BY created_at DESC, rowid DESC",
+        `SELECT m.id, m.project_id, m.type, m.title, m.status, m.error, m.origin, m.created_at,
+                EXISTS (SELECT 1 FROM readings r WHERE r.material_id = m.id AND r.status = 'done') AS has_reading
+         FROM materials m WHERE m.project_id = ? ORDER BY m.created_at DESC, m.rowid DESC`,
       )
       .all(projectId),
   );
 
 export const getMaterial = (id: string) => row<Material>(db().prepare("SELECT * FROM materials WHERE id = ?").get(id));
+
+/** Oldest first, so they list in the order they were made. */
+export const listReadings = (materialId: string) =>
+  rows<Reading>(db().prepare("SELECT * FROM readings WHERE material_id = ? ORDER BY created_at, rowid").all(materialId));
+
+export const getReading = (id: string) => row<Reading>(db().prepare("SELECT * FROM readings WHERE id = ?").get(id));
 
 /** Every stored file under a subject, project or source; collect them before deleting its row. */
 export const filesUnder = (table: "subject" | "project" | "source", id: string) =>

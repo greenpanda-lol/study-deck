@@ -25,7 +25,7 @@ const PLANNED = [
   ["kviz", "Kvíz", "Kérdések a feltöltött anyagból."],
 ] as const;
 
-type MaterialRow = Omit<Material, "data">;
+type MaterialRow = Omit<Material, "data"> & { has_reading: 0 | 1 };
 type Props = {
   projectId: string;
   sources: SourceSummary[];
@@ -314,7 +314,7 @@ function Results({ materials }: { materials: MaterialRow[] }) {
             <>
               <span className="material-icon"><Icon name={m.type} /></span>
               <span className="source-text">
-                <span className="material-name">{m.title}{m.audio_status === "done" && <Icon name="speaker" />}</span>
+                <span className="material-name">{m.title}{!!m.has_reading && <Icon name="speaker" />}</span>
                 <span className="source-size" data-bad={m.status === "error"}>
                   {m.status === "generating" ? `Készül… (${m.origin})` : m.status === "error" ? m.error : m.origin}
                 </span>
