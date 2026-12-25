@@ -134,6 +134,7 @@ export function PageEditor({ page, initial, canRead }: { page: Page; initial: Fi
               : <button type="button" className="btn" onClick={reread}>{confirmRead ? "Felülírja, mehet" : "Beolvasás"}</button>
           )}
         </div>
+        {page.status === "done" && <p className="muted small">{page.model ? `Beolvasta: ${page.model}` : "Kézzel beírt szöveg"}</p>}
         {page.status === "error" && <p className="error" role="alert">{page.error}</p>}
         {reading ? <p className="muted" role="status">Beolvasás folyamatban…</p> : (
           <>

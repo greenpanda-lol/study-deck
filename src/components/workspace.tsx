@@ -70,11 +70,29 @@ export function Workspace({ projectId, sources, materials, providers, generator,
   );
 }
 
-function sourceStatus(s: SourceSummary) {
-  if (s.reading) return s.pages > 1 ? `Beolvasás: ${s.done} / ${s.pages} oldal` : "Beolvasás…";
-  if (s.failed) return "A beolvasás nem sikerült";
-  if (s.done < s.pages) return "Nincs beolvasva";
-  return [s.pages > 1 && `${s.pages} oldal`, s.figures ? `${s.figures} ábra` : "Beolvasva"].filter(Boolean).join(", ");
+type Status = { kind: "done" | "reading" | "error" | "new"; text: string; action: string };
+
+function sourceStatus(s: SourceSummary): Status {
+  if (s.reading) return { kind: "reading", text: s.pages > 1 ? `Beolvasás… ${s.done} / ${s.pages} oldal` : "Beolvasás…", action: "Megnyitás" };
+  if (s.failed) return { kind: "error", text: s.pages > 1 ? `${s.failed} oldal beolvasása nem sikerült` : "A beolvasás nem sikerült", action: "Hiba megnézése" };
+  if (s.done < s.pages) return { kind: "new", text: "Nincs beolvasva", action: "Megnyitás" };
+  const details = [s.pages > 1 && `${s.pages} oldal`, s.figures > 0 && `${s.figures} ábra`].filter(Boolean);
+  return { kind: "done", text: ["Beolvasva", ...details].join(", "), action: "Szöveg megnézése" };
+}
+
+/** How much of the whole topic has been read, with a way to all of its text. */
+function ReadingSummary({ projectId, sources }: { projectId: string; sources: SourceSummary[] }) {
+  const sum = (key: "pages" | "done") => sources.reduce((n, s) => n + s[key], 0);
+  const [pages, done] = [sum("pages"), sum("done")];
+  const unit = sources.some((s) => s.mime === "application/pdf") ? "oldal" : "kép";
+  const reading = sources.some((s) => s.reading);
+  return (
+    <div className="reading-summary">
+      <p role="status">{done} / {pages} {unit} beolvasva{reading && "…"}</p>
+      {done < pages && <progress value={done} max={pages} aria-label="Beolvasás" />}
+      {done > 0 && <Link className="btn btn-quiet wide" href={`/temakor/${projectId}/szoveg`}>Teljes szöveg</Link>}
+    </div>
+  );
 }
 
 function Sources({ projectId, sources, hasReader }: { projectId: string; sources: SourceSummary[]; hasReader: boolean }) {
@@ -153,8 +171,11 @@ function Sources({ projectId, sources, hasReader }: { projectId: string; sources
       {sources.length === 0 && !progress && (
         <p className="empty">Tölts fel képeket vagy PDF-et a tankönyvedből. Gépen ide is húzhatod őket. Fájlonként legfeljebb 50 MB lehet.</p>
       )}
+      {sources.length > 0 && <ReadingSummary projectId={projectId} sources={sources} />}
       <ul className="sources">
-        {sources.map((s) => (
+        {sources.map((s) => {
+          const status = sourceStatus(s);
+          return (
           <li key={s.id}>
             <Link className="source-open" href={`/forras/${s.id}`}>
               {s.mime === "application/pdf" ? (
@@ -164,14 +185,16 @@ function Sources({ projectId, sources, hasReader }: { projectId: string; sources
               )}
               <span className="source-text">
                 <span className="source-name">{s.name}</span>
-                <span className="source-size" data-bad={s.failed > 0 && !s.reading}>{sourceStatus(s)}</span>
+                <span className="source-status" data-kind={status.kind}>{status.kind === "done" && <Icon name="check" />}{status.text}</span>
+                <span className="source-action">{status.action}</span>
               </span>
             </Link>
             <button type="button" className="icon-btn" aria-label={`${s.name} törlése`} onClick={() => setDeleting(s)}>
               <Icon name="trash" />
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {unread.length > 0 && (hasReader ? (
         <button type="button" className="btn btn-quiet wide" onClick={read}>Beolvasás ({unread.length})</button>
