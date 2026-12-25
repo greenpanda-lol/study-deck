@@ -36,3 +36,7 @@ npm run dev
 - Egy konténer: a felület, az API és később az MCP-szerver ugyanabban a Next.js alkalmazásban fut.
 - A generált anyag típusonként meghatározott JSON lesz, amelyet az app jelenít meg. Fájlexport erre épülhet később.
 - Az AI-szolgáltató cserélhető. Terv: DeepSeek a képek beolvasására, Claude MCP-n keresztül az igényesebb anyagokra.
+
+## Licenc
+
+[MIT](LICENSE)
