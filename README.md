@@ -20,6 +20,7 @@ iPhone-on: Safari → Megosztás → Főképernyőhöz adás.
 A Beállítások › AI modell oldalon:
 
 - **API:** bármennyi OpenAI-kompatibilis szolgáltató felvehető (például DeepSeek), és külön választható modell a beolvasáshoz és a generáláshoz. A feltöltött oldalak a választott szolgáltatóhoz kerülnek.
+- **Instrukciók:** külön szerkeszthető instrukció a képbeolvasáshoz és az anyagkészítéshez. A beolvasási instrukció mondja meg, mi kerüljön az oldalak szövegébe (például a feladatok és a táblázatok kimaradjanak); a Claude is ezt követi MCP-n keresztül.
 - **Claude (MCP):** az app MCP-szervere a `/api/mcp` címen érhető el. A számítógépes Claude app és a Claude Code beállítását az oldal kimásolhatóan mutatja.
 
 ## Fejlesztés

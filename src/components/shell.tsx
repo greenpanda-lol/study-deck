@@ -13,6 +13,7 @@ type Topic = { id: string; subject_id: string; name: string };
 const SETTINGS = [
   ["/beallitasok/megjelenites", "Megjelenítés", "display"],
   ["/beallitasok/ai-modell", "AI modell", "model"],
+  ["/beallitasok/instrukciok", "Instrukciók", "pen"],
 ] as const;
 
 /** The sidebar is a column on wide screens and a drawer on small ones. */
