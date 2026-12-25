@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Deck } from "@/lib/materials";
+import { Icon } from "./icons";
+
+type Slide = Deck["slides"][number];
+type Target = NonNullable<Slide["steps"][number]["target"]>;
+/** Labels are fractions of the cropped figure. */
+export type PlayerFigure = { src: string; caption: string; ratio: number; labels: { text: string; x: number; y: number }[] };
+
+/** Slides may use **bold** and nothing else. */
+const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
+
+export function Player({ title, slides, figures, backHref }: { title: string; slides: Slide[]; figures: Record<string, PlayerFigure>; backHref: string }) {
+  const [at, setAt] = useState({ slide: 0, step: 0 });
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const slide = slides[at.slide];
+  const step = slide.steps[at.step];
+  const target = step?.target;
+  const count = (i: number) => Math.max(1, slides[i].steps.length);
+  const first = at.slide === 0 && at.step === 0;
+  const last = at.slide === slides.length - 1 && at.step === count(at.slide) - 1;
+
+  const go = useCallback((dir: 1 | -1) => {
+    setAt((p) => {
+      const n = (i: number) => Math.max(1, slides[i].steps.length);
+      const step = p.step + dir;
+      if (step >= 0 && step < n(p.slide)) return { ...p, step };
+      const slide = p.slide + dir;
+      if (slide < 0 || slide >= slides.length) return p;
+      return { slide, step: dir > 0 ? 0 : n(slide) - 1 };
+    });
+  }, [slides]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Space on a focused button already clicks it.
+      if (e.key === " " && (e.target as Element).closest("button, a")) return;
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(1); }
+      if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(-1); }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [go]);
+
+  useLayoutEffect(() => { stage.current!.scrollTop = 0; }, [at.slide]);
+
+  useLayoutEffect(() => {
+    const box = content.current!;
+    const place = () => setPointer(target ? locate(box, target, slide, figures) : null);
+    if (target) find(box, target)?.scrollIntoView({ block: "nearest" });
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [slide, target, figures]);
+
+  return (
+    <div className="player">
+      <header className="player-bar">
+        <Link className="icon-btn" href={backHref} aria-label="Bezárás"><Icon name="close" /></Link>
+        <span className="player-title">{title}</span>
+        <span className="player-count">{at.slide + 1} / {slides.length}</span>
+      </header>
+      <div className="player-progress" aria-hidden="true">
+        {slides.map((_, i) => <i key={i} style={{ "--p": i < at.slide ? 1 : i > at.slide ? 0 : (at.step + 1) / count(i) } as React.CSSProperties} />)}
+      </div>
+      <div className="stage" ref={stage} onClick={() => !getSelection()?.toString() && go(1)}>
+        <div className="slide" ref={content} key={at.slide} data-split={slide.blocks.length > 1 && slide.blocks.some((b) => b.type === "figure")}>
+          <h1>{slide.title}</h1>
+          <div className="slide-body">
+            {(["text", "figure"] as const).map((side) => (
+              <div key={side} className={`slide-${side}`}>
+                {slide.blocks.filter((b) => (b.type === "figure") === (side === "figure")).map((b, i) => <Block key={i} block={b} active={target} figures={figures} />)}
+              </div>
+            ))}
+          </div>
+          {pointer && (
+            <svg className="pointer" viewBox="0 0 24 24" style={{ transform: `translate(${pointer.x}px, ${pointer.y}px)` }} aria-hidden="true">
+              <path d="M2 2 20.500 9.500 12.800 12.800 9.500 20.500z" />
+            </svg>
+          )}
+        </div>
+      </div>
+      <footer className="player-foot">
+        <button type="button" className="step-btn" onClick={() => go(-1)} disabled={first} aria-label="Vissza"><Icon name="back" /></button>
+        {step ? <p className="bubble" aria-live="polite" key={`${at.slide}-${at.step}`}>{rich(step.say)}</p> : <span className="bubble-gap" />}
+        <button type="button" className="step-btn" onClick={() => go(1)} disabled={last} aria-label="Tovább"><Icon name="chevron" /></button>
+      </footer>
+    </div>
+  );
+}
+
+const find = (root: HTMLElement, t: Target) =>
+  [...root.querySelectorAll<HTMLElement>("[data-t]")].find((e) => e.dataset.t === (t.item === undefined ? t.block : `${t.block}:${t.item}`));
+
+function locate(root: HTMLElement, t: Target, slide: Slide, figures: Record<string, PlayerFigure>) {
+  const el = find(root, t);
+  if (!el) return null;
+  const base = root.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const block = slide.blocks.find((b) => b.id === t.block);
+  let x = r.right - 6;
+  let y = r.top + r.height / 2;
+  if (block?.type === "figure") {
+    const label = t.label && figures[block.figure]?.labels.find((l) => l.text.trim().toLowerCase() === t.label!.trim().toLowerCase());
+    const px = label ? label.x : (t.x ?? 50) / 100;
+    const py = label ? label.y : (t.y ?? 50) / 100;
+    x = r.left + r.width * px;
+    y = r.top + r.height * py;
+  }
+  return { x: Math.min(x - base.left, base.width - 30), y: y - base.top };
+}
+
+function Block({ block: b, active, figures }: { block: Slide["blocks"][number]; active?: Target; figures: Record<string, PlayerFigure> }) {
+  const mark = (item?: number) => ({
+    "data-t": b.id && (item === undefined ? b.id : `${b.id}:${item}`),
+    "data-active": !!b.id && active?.block === b.id && active.item === item,
+  });
+  switch (b.type) {
+    case "paragraph":
+      return <p {...mark()}>{rich(b.text)}</p>;
+    case "list":
+      return <ul className="slide-list" {...mark()}>{b.items.map((t, i) => <li key={i}><span {...mark(i)}>{rich(t)}</span></li>)}</ul>;
+    case "fact":
+      return <div className="slide-fact" {...mark()}><strong>{b.value}</strong><span>{rich(b.label)}</span></div>;
+    case "table":
+      return (
+        <div className="slide-table">
+          <table {...mark()}>
+            <thead><tr>{b.head.map((h, i) => <th key={i}>{rich(h)}</th>)}</tr></thead>
+            <tbody>{b.rows.map((r, i) => <tr key={i} {...mark(i)}>{r.map((c, j) => <td key={j}>{rich(c)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+    case "figure": {
+      const f = figures[b.figure];
+      if (!f) return <p className="muted">Ez az ábra már nem elérhető.</p>;
+      const caption = b.caption ?? f.caption;
+      return (
+        <figure>
+          <img src={f.src} alt={caption} style={{ "--ratio": f.ratio } as React.CSSProperties} {...mark()} />
+          {caption && <figcaption>{caption}</figcaption>}
+        </figure>
+      );
+    }
+  }
+}

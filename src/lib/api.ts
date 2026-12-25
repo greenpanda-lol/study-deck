@@ -7,6 +7,13 @@ export class ApiError extends Error {
   }
 }
 
+export function refuseCrossSite(req: Request) {
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== host))
+    throw new ApiError(403, "Más webhelyről érkező kérés.");
+}
+
 /**
  * Wraps a write handler. There is no login, so requests started by other
  * websites open in the same browser are refused here.
@@ -14,10 +21,7 @@ export class ApiError extends Error {
 export function write<C>(handler: (req: Request, ctx: C) => Promise<unknown>) {
   return async (req: Request, ctx: C) => {
     try {
-      const origin = req.headers.get("origin");
-      const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-      if (origin && (!URL.canParse(origin) || new URL(origin).host !== host))
-        throw new ApiError(403, "Más webhelyről érkező kérés.");
+      refuseCrossSite(req);
       return Response.json((await handler(req, ctx)) ?? { ok: true });
     } catch (e) {
       if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });

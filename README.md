@@ -1,7 +1,7 @@
 # Study Deck
 
 Saját gépen futó tanulóapp: tantárgyak, azokon belül témakörök, témakörönként feltöltött források.
-A tervezett következő lépés az interaktív tananyagok (prezenter, prezentáció, idővonal, kvíz) generálása.
+Az AI beolvassa a tankönyvoldalakat (szöveg és kivágott ábrák), majd prezentert vagy prezentációt készít belőlük, amelyet az app maga játszik le. Az idővonal és a kvíz még készül.
 
 ## Indítás
 
@@ -11,9 +11,16 @@ docker compose up -d --build
 
 Ezután: `http://<a szerver címe>:3000`. Minden adat a `study-data` kötetben van (`/data`): az SQLite-adatbázis és a feltöltött fájlok.
 
-**Nincs bejelentkezés.** Csak megbízható helyi hálózaton vagy VPN mögött futtasd, az internetre ne tedd ki. A megadott API-kulcs titkosítás nélkül kerül az adatbázisba.
+**Nincs bejelentkezés.** Csak megbízható helyi hálózaton vagy VPN mögött futtasd, az internetre ne tedd ki. A megadott API-kulcsok titkosítás nélkül kerül az adatbázisba.
 
 iPhone-on: Safari → Megosztás → Főképernyőhöz adás.
+
+## AI bekötése
+
+A Beállítások › AI modell oldalon:
+
+- **API:** bármennyi OpenAI-kompatibilis szolgáltató felvehető (például DeepSeek), és külön választható modell a beolvasáshoz és a generáláshoz. A feltöltött oldalak a választott szolgáltatóhoz kerülnek.
+- **Claude (MCP):** az app MCP-szervere a `/api/mcp` címen érhető el. A számítógépes Claude app és a Claude Code beállítását az oldal kimásolhatóan mutatja.
 
 ## Fejlesztés
 
@@ -27,15 +34,19 @@ npm run dev
 ## Felépítés
 
 - `src/app` – oldalak és az `/api` végpontok
-- `src/components` – a felület elemei (`shell.tsx`: felső sáv és oldalsáv, `workspace.tsx`: a témakör oldala)
+- `src/components` – a felület elemei (`shell.tsx`: felső sáv és oldalsáv, `workspace.tsx`: a témakör oldala, `page-editor.tsx`: a beolvasás ellenőrzése, `player.tsx`: a lejátszó)
 - `src/lib/db.ts` – adatbázisséma, migrációk, lekérdezések (a témakör neve a kódban `project`)
+- `src/lib/providers.ts`, `src/lib/llm.ts` – API-k és modellhívás
+- `src/lib/pages.ts` – oldalképek, beolvasás, ábrakivágás
+- `src/lib/materials.ts` – az anyagok sémája, ellenőrzése és generálása
+- `src/lib/mcp.ts` – a Claude által használt MCP-eszközök
 - `src/lib/subject-style.ts` – a választható ikonok és színek
 
 ## Döntések
 
-- Egy konténer: a felület, az API és később az MCP-szerver ugyanabban a Next.js alkalmazásban fut.
-- A generált anyag típusonként meghatározott JSON lesz, amelyet az app jelenít meg. Fájlexport erre épülhet később.
-- Az AI-szolgáltató cserélhető. Terv: DeepSeek a képek beolvasására, Claude MCP-n keresztül az igényesebb anyagokra.
+- Egy konténer: a felület, az API és az MCP-szerver ugyanabban a Next.js alkalmazásban fut.
+- A generált anyag meghatározott sémájú JSON, amelyet az app jelenít meg. Fájlexport erre épülhet később.
+- Az ábrákat az app az eredeti oldalból vágja ki, ezért a keret utólagos igazítása mindenhol érvényesül.
 
 ## Licenc
 

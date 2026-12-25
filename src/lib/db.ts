@@ -37,6 +37,58 @@ const MIGRATIONS = [
   `ALTER TABLE subjects ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
    UPDATE subjects SET position = rowid;
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;`,
+  // The single AI setting of version 2 becomes the first provider.
+  `CREATE TABLE providers (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     base_url TEXT NOT NULL,
+     api_key TEXT NOT NULL,
+     models TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   ) STRICT;
+   INSERT INTO providers
+     SELECT 'first', CASE WHEN value LIKE '%api.deepseek.com%' THEN 'DeepSeek' ELSE 'API' END,
+            json_extract(value, '$.baseUrl'), json_extract(value, '$.apiKey'),
+            json_array(json_object('id', json_extract(value, '$.model'), 'vision', NULL)), 0
+     FROM settings WHERE key = 'ai';
+   INSERT INTO settings
+     SELECT r.column1, json_object('providerId', 'first', 'model', json_extract(value, '$.model'))
+     FROM settings, (VALUES ('reader'), ('generator')) r WHERE key = 'ai';
+   DELETE FROM settings WHERE key = 'ai';
+   CREATE TABLE pages (
+     id TEXT PRIMARY KEY,
+     source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+     number INTEGER NOT NULL,
+     file TEXT NOT NULL,
+     width INTEGER NOT NULL,
+     height INTEGER NOT NULL,
+     text TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'new',
+     error TEXT NOT NULL DEFAULT '',
+     model TEXT NOT NULL DEFAULT ''
+   ) STRICT;
+   CREATE INDEX pages_source ON pages(source_id);
+   CREATE TABLE figures (
+     id TEXT PRIMARY KEY,
+     page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+     x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL,
+     caption TEXT NOT NULL,
+     description TEXT NOT NULL,
+     labels TEXT NOT NULL
+   ) STRICT;
+   CREATE INDEX figures_page ON figures(page_id);
+   CREATE TABLE materials (
+     id TEXT PRIMARY KEY,
+     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     type TEXT NOT NULL,
+     title TEXT NOT NULL,
+     status TEXT NOT NULL,
+     error TEXT NOT NULL DEFAULT '',
+     data TEXT NOT NULL DEFAULT '{}',
+     origin TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX materials_project ON materials(project_id);`,
 ];
 
 // Kept on globalThis so dev-mode reloads reuse one connection, until a migration is added.
@@ -51,8 +103,22 @@ export function db(): DatabaseSync {
   for (let v = user_version; v < MIGRATIONS.length; v++) {
     conn.exec(`BEGIN; ${MIGRATIONS[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
   }
+  // Background work does not survive a restart, so nothing may stay "in progress".
+  conn.exec(`UPDATE pages SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'reading';
+             UPDATE materials SET status = 'error', error = 'A szerver közben újraindult.' WHERE status = 'generating';`);
   store.__studyDbVersion = MIGRATIONS.length;
   return (store.__studyDb = conn);
+}
+
+export function tx(work: () => void) {
+  db().exec("BEGIN IMMEDIATE");
+  try {
+    work();
+    db().exec("COMMIT");
+  } catch (e) {
+    db().exec("ROLLBACK");
+    throw e;
+  }
 }
 
 export type Subject = { id: string; name: string; icon: IconKey; color: ColorKey };
@@ -64,6 +130,43 @@ export type Source = {
   mime: string;
   size: number;
   file: string;
+  created_at: number;
+};
+
+export type Page = {
+  id: string;
+  source_id: string;
+  number: number;
+  file: string;
+  width: number;
+  height: number;
+  text: string;
+  status: "new" | "reading" | "done" | "error";
+  error: string;
+  model: string;
+};
+/** Position and labels are fractions (0-1) of the whole page. */
+export type Figure = {
+  id: string;
+  page_id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  caption: string;
+  description: string;
+  labels: { text: string; x: number; y: number }[];
+};
+export type MaterialType = "prezenter" | "prezentacio";
+export type Material = {
+  id: string;
+  project_id: string;
+  type: MaterialType;
+  title: string;
+  status: "generating" | "done" | "error";
+  error: string;
+  data: string;
+  origin: string;
   created_at: number;
 };
 
@@ -103,12 +206,60 @@ export const listAllProjects = () =>
 export const getProject = (id: string) =>
   row<Project>(db().prepare("SELECT * FROM projects WHERE id = ?").get(id));
 
+export type SourceSummary = Source & { pages: number; done: number; reading: number; failed: number; figures: number };
+
 export const listSources = (projectId: string) =>
-  rows<Source>(
+  rows<SourceSummary>(
     db()
-      .prepare("SELECT * FROM sources WHERE project_id = ? ORDER BY created_at, rowid")
+      .prepare(
+        `SELECT s.*, count(p.id) AS pages,
+                coalesce(sum(p.status = 'done'), 0) AS done,
+                coalesce(sum(p.status = 'reading'), 0) AS reading,
+                coalesce(sum(p.status = 'error'), 0) AS failed,
+                (SELECT count(*) FROM figures f JOIN pages q ON q.id = f.page_id WHERE q.source_id = s.id) AS figures
+         FROM sources s LEFT JOIN pages p ON p.source_id = s.id
+         WHERE s.project_id = ? GROUP BY s.id ORDER BY s.created_at, s.rowid`,
+      )
       .all(projectId),
   );
+
+export const listPages = (sourceId: string) =>
+  rows<Page>(db().prepare("SELECT * FROM pages WHERE source_id = ? ORDER BY number").all(sourceId));
+
+export const getPage = (id: string) => row<Page>(db().prepare("SELECT * FROM pages WHERE id = ?").get(id));
+
+const toFigure = (f: Figure) => ({ ...f, labels: JSON.parse(f.labels as unknown as string) }) as Figure;
+
+export const listFigures = (pageIds: string[]) =>
+  rows<Figure>(
+    db().prepare("SELECT * FROM figures WHERE page_id IN (SELECT value FROM json_each(?)) ORDER BY y, x").all(JSON.stringify(pageIds)),
+  ).map(toFigure);
+
+export const getFigure = (id: string) => {
+  const f = row<Figure>(db().prepare("SELECT * FROM figures WHERE id = ?").get(id));
+  return f && toFigure(f);
+};
+
+export const listMaterials = (projectId: string) =>
+  rows<Omit<Material, "data">>(
+    db()
+      .prepare("SELECT id, project_id, type, title, status, error, origin, created_at FROM materials WHERE project_id = ? ORDER BY created_at DESC, rowid DESC")
+      .all(projectId),
+  );
+
+export const getMaterial = (id: string) => row<Material>(db().prepare("SELECT * FROM materials WHERE id = ?").get(id));
+
+/** Every stored file under a subject, project or source; collect them before deleting its row. */
+export const filesUnder = (table: "subject" | "project" | "source", id: string) =>
+  (
+    db()
+      .prepare(
+        `WITH s AS (SELECT s.id, s.file FROM sources s JOIN projects p ON p.id = s.project_id
+                    WHERE ${{ subject: "p.subject_id", project: "p.id", source: "s.id" }[table]} = ?)
+         SELECT file FROM s UNION ALL SELECT file FROM pages WHERE source_id IN (SELECT id FROM s)`,
+      )
+      .all(id) as { file: string }[]
+  ).map((r) => r.file);
 
 export const getSource = (id: string) =>
   row<Source>(db().prepare("SELECT * FROM sources WHERE id = ?").get(id));

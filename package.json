@@ -1,6 +1,6 @@
 {
   "name": "study-deck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -19,9 +19,14 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/onest": "^5.3.2",
+    "@hyzyla/pdfium": "^3.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "jsonrepair": "^3.15.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { write } from "@/lib/api";
-import { db, getSource } from "@/lib/db";
+import { db, filesUnder, getSource } from "@/lib/db";
 import { filePath, removeFiles } from "@/lib/files";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -22,6 +22,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 export const DELETE = write<Ctx>(async (_req, { params }) => {
   const source = getSource((await params).id);
   if (!source) return;
+  const files = filesUnder("source", source.id);
   db().prepare("DELETE FROM sources WHERE id = ?").run(source.id);
-  await removeFiles([source.file]);
+  await removeFiles(files);
 });

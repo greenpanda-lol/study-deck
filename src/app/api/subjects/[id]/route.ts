@@ -1,5 +1,5 @@
 import { ApiError, readBody, readName, write } from "@/lib/api";
-import { db } from "@/lib/db";
+import { db, filesUnder } from "@/lib/db";
 import { removeFiles } from "@/lib/files";
 import { isColor, isIcon } from "@/lib/subject-style";
 
@@ -17,9 +17,7 @@ export const PATCH = write<Ctx>(async (req, { params }) => {
 
 export const DELETE = write<Ctx>(async (_req, { params }) => {
   const { id } = await params;
-  const files = db()
-    .prepare("SELECT s.file FROM sources s JOIN projects p ON p.id = s.project_id WHERE p.subject_id = ?")
-    .all(id) as { file: string }[];
+  const files = filesUnder("subject", id);
   db().prepare("DELETE FROM subjects WHERE id = ?").run(id);
-  await removeFiles(files.map((f) => f.file));
+  await removeFiles(files);
 });

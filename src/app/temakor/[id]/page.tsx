@@ -5,7 +5,8 @@ import { ProjectActions } from "@/components/dialogs";
 import { Icon, SubjectIcon } from "@/components/icons";
 import { cover } from "@/components/notebook";
 import { Workspace } from "@/components/workspace";
-import { getProject, getSubject, listSources } from "@/lib/db";
+import { getProject, getSubject, listMaterials, listSources } from "@/lib/db";
+import { getChoice, listPublicProviders } from "@/lib/providers";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: getProject((await params).id)?.name };
 }
 
-export default async function ProjectPage({ params }: Props) {
+export default async function TopicPage({ params }: Props) {
   const project = getProject((await params).id);
   if (!project) notFound();
   const subject = getSubject(project.subject_id)!;
@@ -27,7 +28,14 @@ export default async function ProjectPage({ params }: Props) {
         <span className="badge"><SubjectIcon name={subject.icon} /></span>
         <h1>{project.name}</h1>
       </header>
-      <Workspace projectId={project.id} sources={listSources(project.id)} />
+      <Workspace
+        projectId={project.id}
+        sources={listSources(project.id)}
+        materials={listMaterials(project.id)}
+        providers={listPublicProviders()}
+        generator={getChoice("generator")}
+        hasReader={!!getChoice("reader")}
+      />
     </main>
   );
 }

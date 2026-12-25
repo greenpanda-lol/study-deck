@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { ApiError, write } from "@/lib/api";
-import { db, getProject } from "@/lib/db";
+import { db, filesUnder, getProject } from "@/lib/db";
 import { detectType, filePath, MAX_FILE_BYTES, removeFiles } from "@/lib/files";
+import { createPages, startReading, unreadPages } from "@/lib/pages";
+import { getChoice } from "@/lib/providers";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,9 +30,13 @@ export const POST = write<Ctx>(async (req, { params }) => {
     db()
       .prepare("INSERT INTO sources (id, project_id, name, mime, size, file, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(id, projectId, upload.name.slice(0, 200) || file, type.mime, bytes.length, file, Date.now());
+    await createPages({ id, file, mime: type.mime });
   } catch (e) {
-    await removeFiles([file]);
+    const files = filesUnder("source", id);
+    db().prepare("DELETE FROM sources WHERE id = ?").run(id);
+    await removeFiles([file, ...files]);
     throw e;
   }
+  if (getChoice("reader")) startReading(unreadPages(id));
   return { id };
 });

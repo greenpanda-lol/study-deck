@@ -1,32 +1,52 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type DragEvent, useState } from "react";
-import type { Source } from "@/lib/db";
-import { DeleteDialog, Modal, send } from "./dialogs";
+import { type DragEvent, type FormEvent, useEffect, useState } from "react";
+import type { Material, MaterialType, SourceSummary } from "@/lib/db";
+import type { Choice, PublicProvider } from "@/lib/providers";
+import { DeleteDialog, send } from "./dialogs";
 import { Icon } from "./icons";
+import { ModelSelect } from "./providers";
 
 const TABS = [
   ["sources", "Források"],
   ["create", "Generálás"],
   ["results", "Kész anyagok"],
 ] as const;
+type Tab = (typeof TABS)[number][0];
 
 const TYPES = [
   ["prezenter", "Prezenter", "Végigvezet az anyagon, és közben mutatja, miről beszél."],
   ["prezentacio", "Prezentáció", "Diák a források szövegéből és ábráiból."],
+] as const;
+const PLANNED = [
   ["idovonal", "Idővonal", "Kattintható események időrendben."],
   ["kviz", "Kvíz", "Kérdések a feltöltött anyagból."],
 ] as const;
 
-const formatSize = (n: number) =>
-  n < 1024 * 1024
-    ? `${Math.max(1, Math.round(n / 1024))} kB`
-    : `${(n / 1024 / 1024).toLocaleString("hu-HU", { maximumFractionDigits: 1 })} MB`;
+type MaterialRow = Omit<Material, "data">;
+type Props = {
+  projectId: string;
+  sources: SourceSummary[];
+  materials: MaterialRow[];
+  providers: PublicProvider[];
+  generator: Choice | null;
+  hasReader: boolean;
+};
 
 /** Phones show one panel at a time with tabs; wide screens show all three side by side. */
-export function Workspace({ projectId, sources }: { projectId: string; sources: Source[] }) {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("sources");
+export function Workspace({ projectId, sources, materials, providers, generator, hasReader }: Props) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>(materials.length ? "results" : "sources");
+  const busy = sources.some((s) => s.reading) || materials.some((m) => m.status === "generating");
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => router.refresh(), 2500);
+    return () => clearInterval(timer);
+  }, [busy, router]);
+
   return (
     <div className="workspace-box">
       <nav className="tabs" aria-label="A témakör részei">
@@ -35,35 +55,35 @@ export function Workspace({ projectId, sources }: { projectId: string; sources: 
         ))}
       </nav>
       <div className="workspace" data-tab={tab}>
-        <Sources projectId={projectId} sources={sources} />
-        <section className="panel" data-panel="create">
-          <header className="panel-head"><h2>Generálás</h2></header>
-          <p className="muted">Ezek még nem használhatók, a következő lépésben készülnek el.</p>
-          <ul className="types">
-            {TYPES.map(([id, name, text]) => (
-              <li key={id}>
-                <Icon name={id} />
-                <div><strong>{name}</strong><span>{text}</span></div>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="panel" data-panel="results">
-          <header className="panel-head"><h2>Kész anyagok</h2></header>
-          <p className="empty">Itt nyithatod majd meg az elkészült anyagokat, közvetlenül az appban.</p>
-        </section>
+        <Sources projectId={projectId} sources={sources} hasReader={hasReader} />
+        <Create
+          projectId={projectId}
+          ready={sources.some((s) => s.done)}
+          reading={sources.some((s) => s.reading)}
+          providers={providers}
+          generator={generator}
+          onStarted={() => setTab("results")}
+        />
+        <Results materials={materials} />
       </div>
     </div>
   );
 }
 
-function Sources({ projectId, sources }: { projectId: string; sources: Source[] }) {
+function sourceStatus(s: SourceSummary) {
+  if (s.reading) return s.pages > 1 ? `Beolvasás: ${s.done} / ${s.pages} oldal` : "Beolvasás…";
+  if (s.failed) return "A beolvasás nem sikerült";
+  if (s.done < s.pages) return "Nincs beolvasva";
+  return [s.pages > 1 && `${s.pages} oldal`, s.figures ? `${s.figures} ábra` : "Beolvasva"].filter(Boolean).join(", ");
+}
+
+function Sources({ projectId, sources, hasReader }: { projectId: string; sources: SourceSummary[]; hasReader: boolean }) {
   const router = useRouter();
   const [progress, setProgress] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [viewing, setViewing] = useState<Source | null>(null);
-  const [deleting, setDeleting] = useState<Source | null>(null);
+  const [deleting, setDeleting] = useState<SourceSummary | null>(null);
+  const unread = sources.filter((s) => !s.reading && s.done < s.pages);
 
   async function upload(files: File[]) {
     if (progress || !files.length) return;
@@ -78,9 +98,19 @@ function Sources({ projectId, sources }: { projectId: string; sources: Source[] 
       } catch (e) {
         failed.push(`${file.name}: ${(e as Error).message}`);
       }
+      router.refresh();
     }
     setErrors(failed);
     setProgress("");
+  }
+
+  async function read() {
+    setErrors([]);
+    try {
+      for (const s of unread) await send(`/api/sources/${s.id}/read`, "POST");
+    } catch (e) {
+      setErrors([(e as Error).message]);
+    }
     router.refresh();
   }
 
@@ -124,44 +154,138 @@ function Sources({ projectId, sources }: { projectId: string; sources: Source[] 
         <p className="empty">Tölts fel képeket vagy PDF-et a tankönyvedből. Gépen ide is húzhatod őket. Fájlonként legfeljebb 50 MB lehet.</p>
       )}
       <ul className="sources">
-        {sources.map((s) => {
-          const label = (
-            <span className="source-text">
-              <span className="source-name">{s.name}</span>
-              <span className="source-size">{formatSize(s.size)}</span>
-            </span>
+        {sources.map((s) => (
+          <li key={s.id}>
+            <Link className="source-open" href={`/forras/${s.id}`}>
+              {s.mime === "application/pdf" ? (
+                <span className="thumb"><Icon name="file" /></span>
+              ) : (
+                <img className="thumb" src={`/api/sources/${s.id}`} alt="" loading="lazy" />
+              )}
+              <span className="source-text">
+                <span className="source-name">{s.name}</span>
+                <span className="source-size" data-bad={s.failed > 0 && !s.reading}>{sourceStatus(s)}</span>
+              </span>
+            </Link>
+            <button type="button" className="icon-btn" aria-label={`${s.name} törlése`} onClick={() => setDeleting(s)}>
+              <Icon name="trash" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {unread.length > 0 && (hasReader ? (
+        <button type="button" className="btn btn-quiet wide" onClick={read}>Beolvasás ({unread.length})</button>
+      ) : (
+        <p className="muted small">A beolvasáshoz <Link href="/beallitasok/ai-modell">adj hozzá egy API-t</Link>, vagy kérd meg a Claude-ot MCP-n keresztül.</p>
+      ))}
+
+      {deleting && (
+        <DeleteDialog
+          title="Forrás törlése"
+          text={`A(z) „${deleting.name}” végleg törlődik a szerverről. A belőle vett ábrák a kész anyagokból is eltűnnek.`}
+          url={`/api/sources/${deleting.id}`}
+          onClose={() => setDeleting(null)}
+          onDone={() => { setDeleting(null); router.refresh(); }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Create({ projectId, ready, reading, providers, generator, onStarted }: { projectId: string; ready: boolean; reading: boolean; providers: PublicProvider[]; generator: Choice | null; onStarted: () => void }) {
+  const router = useRouter();
+  const [type, setType] = useState<MaterialType>("prezenter");
+  const [choice, setChoice] = useState(generator);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setBusy(true);
+    setError("");
+    try {
+      await send(`/api/projects/${projectId}/materials`, "POST", { type, note: new FormData(form).get("note"), ...choice });
+      router.refresh();
+      onStarted();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="panel" data-panel="create">
+      <header className="panel-head"><h2>Generálás</h2></header>
+      <form className="form" onSubmit={submit}>
+        <fieldset className="types">
+          <legend className="sr-only">Mi készüljön?</legend>
+          {TYPES.map(([id, name, text]) => (
+            <label key={id} className="type">
+              <input type="radio" name="type" checked={type === id} onChange={() => setType(id)} />
+              <Icon name={id} />
+              <span><strong>{name}</strong><span>{text}</span></span>
+            </label>
+          ))}
+          {PLANNED.map(([id, name, text]) => (
+            <div key={id} className="type" data-off>
+              <Icon name={id} />
+              <span><strong>{name} (készül)</strong><span>{text}</span></span>
+            </div>
+          ))}
+        </fieldset>
+        <label className="field">
+          Mire figyeljen? (nem kötelező)
+          <textarea name="note" rows={2} maxLength={2000} placeholder="Pl. az évszámok legyenek hangsúlyosak" />
+        </label>
+        {providers.length ? (
+          <>
+            <ModelSelect label="Modell" providers={providers} value={choice} onChange={setChoice} />
+            {!ready && <p className="muted small">{reading ? "A források beolvasása után indítható." : "Előbb tölts fel és olvass be legalább egy forrást."}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="btn" disabled={busy || !ready || reading || !choice}>Elkészítés</button>
+          </>
+        ) : (
+          <p className="muted">Ehhez <Link href="/beallitasok/ai-modell">adj hozzá egy API-t, vagy kapcsold össze a Claude-dal</Link>.</p>
+        )}
+      </form>
+    </section>
+  );
+}
+
+function Results({ materials }: { materials: MaterialRow[] }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<MaterialRow | null>(null);
+  return (
+    <section className="panel" data-panel="results">
+      <header className="panel-head"><h2>Kész anyagok</h2></header>
+      {materials.length === 0 && <p className="empty">Itt jelennek meg az elkészült anyagok, és itt is nyithatod meg őket.</p>}
+      <ul className="sources">
+        {materials.map((m) => {
+          const body = (
+            <>
+              <span className="material-icon"><Icon name={m.type} /></span>
+              <span className="source-text">
+                <span className="material-name">{m.title}</span>
+                <span className="source-size" data-bad={m.status === "error"}>
+                  {m.status === "generating" ? `Készül… (${m.origin})` : m.status === "error" ? m.error : m.origin}
+                </span>
+              </span>
+            </>
           );
           return (
-            <li key={s.id}>
-              {s.mime === "application/pdf" ? (
-                <a className="source-open" href={`/api/sources/${s.id}`} target="_blank" rel="noreferrer">
-                  <span className="thumb"><Icon name="file" /></span>
-                  {label}
-                </a>
-              ) : (
-                <button type="button" className="source-open" onClick={() => setViewing(s)}>
-                  <img className="thumb" src={`/api/sources/${s.id}`} alt="" loading="lazy" />
-                  {label}
-                </button>
-              )}
-              <button type="button" className="icon-btn" aria-label={`${s.name} törlése`} onClick={() => setDeleting(s)}>
-                <Icon name="trash" />
-              </button>
+            <li key={m.id} aria-busy={m.status === "generating"}>
+              {m.status === "done" ? <Link className="source-open" href={`/anyag/${m.id}`}>{body}</Link> : <div className="source-open">{body}</div>}
+              <button type="button" className="icon-btn" aria-label={`${m.title} törlése`} onClick={() => setDeleting(m)}><Icon name="trash" /></button>
             </li>
           );
         })}
       </ul>
-
-      {viewing && (
-        <Modal title={viewing.name} onClose={() => setViewing(null)}>
-          <img className="viewer" src={`/api/sources/${viewing.id}`} alt={viewing.name} />
-        </Modal>
-      )}
       {deleting && (
         <DeleteDialog
-          title="Forrás törlése"
-          text={`A(z) „${deleting.name}” végleg törlődik a szerverről.`}
-          url={`/api/sources/${deleting.id}`}
+          title="Anyag törlése"
+          text={`A(z) „${deleting.title}” végleg törlődik.`}
+          url={`/api/materials/${deleting.id}`}
           onClose={() => setDeleting(null)}
           onDone={() => { setDeleting(null); router.refresh(); }}
         />
