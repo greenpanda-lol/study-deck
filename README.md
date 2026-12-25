@@ -35,7 +35,7 @@ A diák ugyanúgy épülnek fel prezentációnál és prezenternél: egy-egy öt
 
 ## Idővonal
 
-Kattintható, időrendi események egy vízszintes sávban; rájuk kattintva vagy a nyilakkal lapozva nyílik ki a hozzájuk tartozó rövid magyarázat, akár egy ábrával.
+Az események nagy, évszám-szerű dátumokként sorakoznak egy fénylő vízszintes sávon, úgy, hogy önmagában a dátumsor is végigolvasható kattintás nélkül. Egy dátumra kattintva (vagy a nyilakkal lapozva) nyílik ki a hozzá tartozó magyarázat, és ha az esemény okozott valamit, az is megjelenik, hogy mi következik belőle. Átlendülve a sávon a kurzor alatti dátumok dinamikusan kiemelkednek.
 
 ## Felolvasás
 

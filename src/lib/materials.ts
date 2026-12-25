@@ -41,6 +41,11 @@ const timelineEvent = z.object({
   title: z.string().min(1).max(80),
   text: z.string().min(1).describe("1-3 sentences, shown when this event is opened. **bold** for key terms, no other Markdown."),
   figure: z.string().optional().describe("Id of a figure from the topic, only when it truly helps"),
+  consequence: z
+    .string()
+    .max(140)
+    .optional()
+    .describe("Short phrase: what this event leads to or causes in the next one. Only when there is a real causal link; omit otherwise."),
 });
 export const timelineEventsSchema = z.array(timelineEvent).min(2).max(60);
 const timelineSchema = z.object({ title: z.string().min(1).max(120), events: timelineEventsSchema });
@@ -51,7 +56,7 @@ export const MATERIAL_GUIDE = `A material is study content made from a student's
 - Use the textbook's figures wherever they help. Refer to them by id.
 - Type "prezenter": a deck of slides, usually 5-12, one idea per slide. Keep slide text short: at most about 40 words per block, with **bold** for key terms. No other Markdown. A presenter explains each slide in speech bubbles and points at things: every slide needs 2-6 steps. The bubbles explain and connect, they do not read the slide aloud. Point at the exact thing being discussed: a list item by index, a figure's part by its label. A "quote" block is for one memorable sentence, shown large; use it sparingly, for something genuinely worth setting apart.
 - Type "prezentacio": the same kind of slide deck, but plain slides that must make sense on their own. Leave steps empty.
-- Type "idovonal": a chronological timeline of events, in the order they actually happened (earliest first). Each event needs a short date label, a short title and the 1-3 sentences that appear when it is opened.`;
+- Type "idovonal": a chronological timeline of events, in the order they actually happened (earliest first). Each event needs a short date label, a short title and the 1-3 sentences that appear when it is opened. Add "consequence" when one event genuinely leads to or causes the next one; skip it when the events are just a sequence without a real cause-and-effect link.`;
 
 /** The guide plus whatever the student asked for in the settings. */
 export const materialGuide = () => MATERIAL_GUIDE + instructionBlock("generating", "\nThe student's own instructions, which win over the points above:");
@@ -153,7 +158,7 @@ export function startGenerating(projectId: string, type: MaterialType, choice: C
   const schema = type === "idovonal" ? timelineSchema : deckSchema;
   const example =
     type === "idovonal"
-      ? '{"title":"Az első világháború","events":[{"date":"1914. jún. 28.","title":"A szarajevói merénylet","text":"Egy szerb nacionalista megöli **Ferenc Ferdinánd** trónörököst."}]}'
+      ? '{"title":"Az első világháború","events":[{"date":"1914. jún. 28.","title":"A szarajevói merénylet","text":"Egy szerb nacionalista megöli **Ferenc Ferdinánd** trónörököst.","consequence":"Ausztria-Magyarország hadat üzen Szerbiának."}]}'
       : 'Example of one slide: {"title":"A sejt","blocks":[{"type":"list","id":"reszek","items":["**Sejtmag**: irányít","**Mitokondrium**: energiát termel"]}],"steps":[{"say":"Kezdjük a központtal.","target":{"block":"reszek","item":0}}]}';
   const system = `You make study material from scanned textbook pages.
 ${materialGuide()}
