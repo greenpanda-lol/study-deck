@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cover } from "@/components/notebook";
 import { Player, type PlayerFigure } from "@/components/player";
+import { Timeline } from "@/components/timeline";
 import { getHead, headFor } from "@/lib/avatars";
 import { getMaterial, getPage, getProject, getSubject } from "@/lib/db";
 import { figureUrl } from "@/lib/figure-url";
-import { type Deck, topicFigures } from "@/lib/materials";
+import { type Deck, type Timeline as TimelineData, topicFigures } from "@/lib/materials";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -13,14 +14,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: getMaterial((await params).id)?.title };
 }
 
-export default async function MaterialPage({ params }: Props) {
-  const material = getMaterial((await params).id);
-  if (material?.status !== "done") notFound();
-  const project = getProject(material.project_id)!;
-  const { slides } = JSON.parse(material.data) as Pick<Deck, "slides">;
-  const used = new Set(slides.flatMap((s) => s.blocks.flatMap((b) => (b.type === "figure" ? b.figure : []))));
+function figureMap(projectId: string, used: Set<string>) {
   const figures: Record<string, PlayerFigure> = {};
-  for (const f of topicFigures(project.id)) {
+  for (const f of topicFigures(projectId)) {
     if (!used.has(f.id)) continue;
     const page = getPage(f.page_id)!;
     const inside = (v: number) => Math.min(1, Math.max(0, v));
@@ -31,13 +27,34 @@ export default async function MaterialPage({ params }: Props) {
       labels: f.labels.map((l) => ({ text: l.text, x: inside((l.x - f.x) / f.w), y: inside((l.y - f.y) / f.h) })),
     };
   }
+  return figures;
+}
+
+export default async function MaterialPage({ params }: Props) {
+  const material = getMaterial((await params).id);
+  if (material?.status !== "done") notFound();
+  const project = getProject(material.project_id)!;
+  const backHref = `/temakor/${project.id}`;
+
+  if (material.type === "idovonal") {
+    const { events } = JSON.parse(material.data) as Pick<TimelineData, "events">;
+    const used = new Set(events.flatMap((e) => (e.figure ? [e.figure] : [])));
+    return (
+      <main style={cover(getSubject(project.subject_id)!.color)}>
+        <Timeline title={material.title} events={events} figures={figureMap(project.id, used)} backHref={backHref} />
+      </main>
+    );
+  }
+
+  const { slides } = JSON.parse(material.data) as Pick<Deck, "slides">;
+  const used = new Set(slides.flatMap((s) => s.blocks.flatMap((b) => (b.type === "figure" ? b.figure : []))));
   return (
     <main style={cover(getSubject(project.subject_id)!.color)}>
       <Player
         title={material.title}
         slides={slides}
-        figures={figures}
-        backHref={`/temakor/${project.id}`}
+        figures={figureMap(project.id, used)}
+        backHref={backHref}
         head={headFor(material.origin)}
         withFigure={getHead() !== "none"}
         materialId={material.id}

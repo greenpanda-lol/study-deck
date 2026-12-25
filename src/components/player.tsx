@@ -15,7 +15,7 @@ export type PlayerFigure = { src: string; caption: string; ratio: number; labels
 export type AudioStatus = "" | "generating" | "done" | "error";
 
 /** Slides may use **bold** and nothing else. */
-const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
+export const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
 
 type PlayerProps = {
   title: string;
@@ -99,7 +99,13 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
           <div className="slide-body">
             {(["text", "figure"] as const).map((side) => (
               <div key={side} className={`slide-${side}`}>
-                {slide.blocks.filter((b) => (b.type === "figure") === (side === "figure")).map((b, i) => <Block key={i} block={b} active={target} figures={figures} />)}
+                {groupFacts(slide.blocks.filter((b) => (b.type === "figure") === (side === "figure"))).map((g, i) =>
+                  g.length > 1 ? (
+                    <div key={i} className="fact-row">{g.map((b, j) => <Block key={j} block={b} active={target} figures={figures} />)}</div>
+                  ) : (
+                    <Block key={i} block={g[0]} active={target} figures={figures} />
+                  ),
+                )}
               </div>
             ))}
           </div>
@@ -220,8 +226,23 @@ function locate(root: HTMLElement, t: Target, slide: Slide, figures: Record<stri
     const py = label ? label.y : (t.y ?? 50) / 100;
     x = r.left + r.width * px;
     y = r.top + r.height * py;
+  } else if (block?.type === "fact" || block?.type === "quote") {
+    // These may sit beside another block, so stay inside this one rather than at its right edge.
+    x = r.left + r.width / 2;
+    y = r.bottom - 6;
   }
   return { x: Math.min(x - base.left, base.width - 30), y: y - base.top };
+}
+
+/** Consecutive "fact" blocks are shown together, as a row of cards. */
+function groupFacts(blocks: Slide["blocks"]): Slide["blocks"][] {
+  const groups: Slide["blocks"][] = [];
+  for (const b of blocks) {
+    const last = groups[groups.length - 1];
+    if (b.type === "fact" && last?.[0].type === "fact") last.push(b);
+    else groups.push([b]);
+  }
+  return groups;
 }
 
 function Block({ block: b, active, figures }: { block: Slide["blocks"][number]; active?: Target; figures: Record<string, PlayerFigure> }) {
@@ -236,6 +257,13 @@ function Block({ block: b, active, figures }: { block: Slide["blocks"][number]; 
       return <ul className="slide-list" {...mark()}>{b.items.map((t, i) => <li key={i}><span {...mark(i)}>{rich(t)}</span></li>)}</ul>;
     case "fact":
       return <div className="slide-fact" {...mark()}><strong>{b.value}</strong><span>{rich(b.label)}</span></div>;
+    case "quote":
+      return (
+        <blockquote {...mark()}>
+          <p>{rich(b.text)}</p>
+          {b.source && <cite>{rich(b.source)}</cite>}
+        </blockquote>
+      );
     case "table":
       return (
         <div className="slide-table">

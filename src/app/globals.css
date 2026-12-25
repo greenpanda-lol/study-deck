@@ -336,13 +336,18 @@ label.type { cursor: pointer; }
 .slide-list li::before { content: ""; position: absolute; left: .125em; top: .52em; width: .4em; height: .4em; border-radius: 50%; background: var(--cover); }
 .slide-list li > span { display: inline-block; }
 .slide-fact { justify-self: start; }
-.slide-fact strong { display: block; font: 700 clamp(2.5rem, 2rem + 4vw, 5rem)/1.05 var(--display); }
-.slide-table { overflow-x: auto; font-size: .875em; }
+.slide-fact strong { display: block; font: 700 clamp(2.5rem, 2rem + 4vw, 5rem)/1.05 var(--display); background: linear-gradient(135deg, var(--cover), color-mix(in srgb, var(--cover) 55%, var(--ink))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fact-row { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; }
+.fact-row .slide-fact { flex: 1 1 8rem; }
+.slide-body blockquote { position: relative; margin: 0; padding: .125em 0 .125em 1.25em; border-left: .25em solid var(--cover); justify-self: start; }
+.slide-body blockquote p { font: 500 1.2em/1.45 var(--display); font-style: italic; }
+.slide-body blockquote cite { display: block; margin-top: .375em; font-size: .75em; font-style: normal; color: var(--muted); }
+.slide-table { overflow-x: auto; font-size: .875em; background: var(--surface); border-radius: 1rem; padding: .375rem 1rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .06); }
 .slide-table table { width: 100%; border-collapse: collapse; }
 .slide-table th, .slide-table td { padding: .5em .75em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .slide-table [data-active="true"] { box-shadow: none; }
-.slide-figure figure { margin: 0; text-align: center; }
-.slide-figure img { display: block; margin: 0 auto; width: min(100%, calc(52dvh * var(--ratio))); height: auto; aspect-ratio: var(--ratio); }
+.slide-figure figure { margin: 0; text-align: center; background: var(--surface); border-radius: 1rem; padding: 1rem; box-shadow: 0 .25rem 1rem rgb(0 0 0 / .06); }
+.slide-figure img { display: block; margin: 0 auto; width: min(100%, calc(52dvh * var(--ratio))); height: auto; aspect-ratio: var(--ratio); border-radius: .5rem; }
 .slide-figure figcaption { margin-top: .5rem; color: var(--muted); font-size: .9375rem; line-height: 1.4; }
 @media (min-width: 56rem) { .slide[data-split="true"] .slide-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2.5rem; } }
 .pointer { position: absolute; z-index: 1; top: 0; left: 0; width: 2.5rem; height: 2.5rem; margin: -3px 0 0 -3px; pointer-events: none; fill: #1c2330; stroke: #fff; stroke-width: 1.500; stroke-linejoin: round; transition: transform .45s cubic-bezier(.3, .8, .3, 1); filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
@@ -417,9 +422,34 @@ label.type { cursor: pointer; }
   .player[data-figure="true"] .nav-back { margin-left: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .slide, .bubble, .presenter-body, .presenter-head { animation: none; }
+  .slide, .bubble, .presenter-body, .presenter-head, .timeline-card { animation: none; }
   .pr-arm, .pr-fore { transition: none; }
 }
+
+/* The timeline: a row of clickable, connected dates, with the selected one open below. */
+.timeline { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+.timeline-rail { flex: none; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.timeline-track { display: flex; gap: 2.5rem; width: max-content; min-width: 100%; padding: 1.75rem calc(env(safe-area-inset-right) + 2rem) 1rem calc(env(safe-area-inset-left) + 2rem); }
+.timeline-dot { position: relative; display: flex; flex-direction: column; align-items: center; gap: .375rem; min-width: 6rem; max-width: 9rem; padding: 0; border: none; background: none; font: inherit; color: inherit; cursor: pointer; }
+.timeline-date { font-size: .8125rem; line-height: 1rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.timeline-dot i { width: .875rem; height: .875rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); transition: width .2s, height .2s, background .2s, box-shadow .2s; }
+.timeline-dot[data-done="true"] i { background: var(--cover); border-color: var(--cover); }
+.timeline-dot[data-active="true"] i { width: 1.25rem; height: 1.25rem; background: var(--cover); border-color: var(--cover); box-shadow: 0 0 0 .3em color-mix(in srgb, var(--cover) 25%, transparent); }
+.timeline-dot-title { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; color: var(--muted); }
+.timeline-dot[data-active="true"] .timeline-dot-title { color: var(--ink); font-weight: 600; }
+.timeline-dot:not(:first-child)::before { content: ""; position: absolute; right: 100%; top: 1.8125rem; width: 2.5rem; height: 2px; background: var(--line); }
+.timeline-dot[data-active="true"]:not(:first-child)::before, .timeline-dot[data-done="true"]:not(:first-child)::before { background: var(--cover); }
+.timeline-detail { flex: 1; min-height: 0; overflow-y: auto; display: flex; align-items: flex-start; gap: .5rem; padding: 1rem calc(env(safe-area-inset-right) + .5rem) calc(env(safe-area-inset-bottom) + 1rem) calc(env(safe-area-inset-left) + .5rem); }
+.timeline-nav { flex: none; margin-top: 1.5rem; }
+.timeline-card { position: relative; flex: 1; min-width: 0; max-width: 42rem; margin: 1.5rem auto 0; padding: 1.5rem 1.75rem; border-radius: 1.25rem; background: color-mix(in srgb, var(--cover) 10%, var(--surface)); box-shadow: 0 .5rem 2rem rgb(0 0 0 / .1); animation: arrive .25s ease-out; }
+.timeline-card::before { content: ""; position: absolute; left: 50%; top: -.625rem; width: 1.25rem; height: 1.25rem; margin-left: -.625rem; background: inherit; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+.timeline-card-date { display: inline-block; margin-bottom: .625rem; padding: .25rem .75rem; border-radius: 999px; background: var(--cover); color: #fff; font-size: .8125rem; font-weight: 600; }
+.timeline-card h1 { margin: 0 0 .625rem; font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); }
+.timeline-card p { margin: 0; font-size: 1.0625rem; line-height: 1.5; }
+.timeline-card figure { margin: 1rem 0 0; text-align: center; }
+.timeline-card img { display: block; margin: 0 auto; width: min(100%, calc(40dvh * var(--ratio))); height: auto; aspect-ratio: var(--ratio); border-radius: .75rem; }
+.timeline-card figcaption { margin-top: .5rem; color: var(--muted); font-size: .875rem; }
+@media (min-width: 40rem) { .timeline-track { justify-content: center; } }
 
 .modal {
   width: 100%; max-width: 30rem; max-height: 92dvh; padding: 0; overflow-y: auto; overscroll-behavior: contain;

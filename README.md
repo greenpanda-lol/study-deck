@@ -1,7 +1,7 @@
 # Study Deck
 
 Saját gépen futó tanulóapp: tantárgyak, azokon belül témakörök, témakörönként feltöltött források.
-Az AI beolvassa a tankönyvoldalakat (szöveg és kivágott ábrák), majd prezentert vagy prezentációt készít belőlük, amelyet az app maga játszik le. Az idővonal és a kvíz még készül.
+Az AI beolvassa a tankönyvoldalakat (szöveg és kivágott ábrák), majd prezentert, prezentációt vagy idővonalat készít belőlük, amelyet az app maga játszik le. A kvíz még készül.
 
 ## Indítás
 
@@ -30,6 +30,12 @@ A prezenterben egy öltönyös alak mondja el az anyagot: szövegbuborékban bes
 A feje annak a logója, aki az anyagot készítette. A logókat a **Beállítások → Megjelenítés** oldalon lehet feltölteni, vagy kézzel bemásolni PNG-ként a `data/avatars` mappába: a fájl neve a készítő nevének csupa kisbetűs, ékezet és szóköz nélküli alakja (`claude.png`, `deepseek.png`). Logó nélkül egy beépített fej jelenik meg. Ugyanitt állítható be az is, hogy mindig ugyanaz a logó legyen, vagy ne legyen alak, csak a buborék.
 
 Gépen, ahol van hozzá hely, az alak nagyban áll a dia bal oldalán, a buborék mellette jobbra; telefonon a feje és a válla fér el a buborék mellett.
+
+A diák ugyanúgy épülnek fel prezentációnál és prezenternél: egy-egy ötlet blokkokból (bekezdés, lista, ábra, kiemelt szám, táblázat, idézet), amiket az AI választ meg és rendez el. Az egymás után álló kiemelt számok (évszám, mennyiség) egy sorban, kártyaként jelennek meg.
+
+## Idővonal
+
+Kattintható, időrendi események egy vízszintes sávban; rájuk kattintva vagy a nyilakkal lapozva nyílik ki a hozzájuk tartozó rövid magyarázat, akár egy ábrával.
 
 ## Felolvasás
 

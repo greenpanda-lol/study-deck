@@ -19,9 +19,9 @@ type Tab = (typeof TABS)[number][0];
 const TYPES = [
   ["prezenter", "Prezenter", "Végigvezet az anyagon, és közben mutatja, miről beszél."],
   ["prezentacio", "Prezentáció", "Diák a források szövegéből és ábráiból."],
+  ["idovonal", "Idővonal", "Kattintható események időrendben."],
 ] as const;
 const PLANNED = [
-  ["idovonal", "Idővonal", "Kattintható események időrendben."],
   ["kviz", "Kvíz", "Kérdések a feltöltött anyagból."],
 ] as const;
 
@@ -284,7 +284,7 @@ function Create({
           <>
             <ModelSelect label="Modell" providers={providers} value={choice} onChange={setChoice} />
             {!ready && <p className="muted small">{reading ? "A források beolvasása után indítható." : "Előbb tölts fel és olvass be legalább egy forrást."}</p>}
-            {ttsReady && (
+            {ttsReady && type !== "idovonal" && (
               <label className="check">
                 <input type="checkbox" checked={tts} onChange={(e) => setTts(e.target.checked)} />
                 Felolvasás (text-to-speech) készítése is

@@ -25,7 +25,7 @@ export default function InstructionsPage() {
       <section className="card">
         <h2>Anyagkészítési instrukciók</h2>
         <p className="muted">
-          Ez minden prezenterre és prezentációra érvényes. Egy-egy anyaghoz a generálásnál külön megjegyzést is írhatsz.
+          Ez minden anyagtípusra (prezenter, prezentáció, idővonal) érvényes. Egy-egy anyaghoz a generálásnál külön megjegyzést is írhatsz.
         </p>
         <InstructionsForm
           kind="generating"
