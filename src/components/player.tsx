@@ -90,11 +90,9 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
       <div className="player-progress" aria-hidden="true">
         {slides.map((_, i) => <i key={i} style={{ "--p": i < at.slide ? 1 : i > at.slide ? 0 : (at.step + 1) / count(i) } as React.CSSProperties} />)}
       </div>
-      {audioStatus !== "done" && (
-        <div className="speech-bar">
-          <SpeechButton materialId={materialId} status={audioStatus} error={audioError} />
-        </div>
-      )}
+      <div className="speech-bar">
+        <SpeechButton materialId={materialId} status={audioStatus} error={audioError} />
+      </div>
       <div className="stage" ref={stage} onClick={() => !getSelection()?.toString() && go(1)}>
         <div className="slide" ref={content} key={at.slide} data-split={slide.blocks.length > 1 && slide.blocks.some((b) => b.type === "figure")}>
           <h1>{slide.title}</h1>
@@ -194,10 +192,11 @@ function SpeechButton({ materialId, status, error }: { materialId: string; statu
     setBusy(false);
   };
 
+  const label = status === "done" ? "Felolvasás újragenerálása" : status === "error" ? "Felolvasás újra" : "Felolvasás hozzáadása";
   return (
     <div className="speech-note">
       <button type="button" className="btn btn-quiet small-btn" disabled={busy} onClick={start}>
-        <Icon name="speaker" />{status === "error" ? "Felolvasás újra" : "Felolvasás hozzáadása"}
+        <Icon name="speaker" />{label}
       </button>
       {(localError || (status === "error" && error)) && <span className="error" role="alert">{localError || error}</span>}
     </div>

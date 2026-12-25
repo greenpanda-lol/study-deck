@@ -99,6 +99,7 @@ const MIGRATIONS = [
    ) STRICT;
    ALTER TABLE materials ADD COLUMN audio_status TEXT NOT NULL DEFAULT '';
    ALTER TABLE materials ADD COLUMN audio_error TEXT NOT NULL DEFAULT '';`,
+  `ALTER TABLE tts_providers ADD COLUMN models TEXT NOT NULL DEFAULT '[]';`,
 ];
 
 // Kept on globalThis so dev-mode reloads reuse one connection, until a migration is added.

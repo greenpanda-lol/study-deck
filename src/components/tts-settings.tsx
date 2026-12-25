@@ -1,30 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { PublicTtsProvider, TtsChoice } from "@/lib/tts";
 import { DeleteDialog, Modal, send } from "./dialogs";
 import { Icon } from "./icons";
 
-const toValue = (c: TtsChoice | null) => (c ? JSON.stringify([c.providerId, c.voiceId]) : "");
-const fromValue = (v: string): TtsChoice | null => {
-  if (!v) return null;
-  const [providerId, voiceId] = JSON.parse(v);
-  return { providerId, voiceId };
-};
-
+/**
+ * The model decides which languages can be read aloud; the voice can speak any of them, so the
+ * two are chosen one after the other, not paired up. "" for the language lets the model detect it
+ * from the text itself.
+ */
 export function DefaultVoice({ providers, choice }: { providers: PublicTtsProvider[]; choice: TtsChoice | null }) {
   const router = useRouter();
   const [value, setValue] = useState(choice);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
-  const change = async (c: TtsChoice) => {
+  const provider = providers.find((p) => p.id === value?.providerId) ?? providers[0];
+  const model = provider.models.find((m) => m.id === value?.modelId) ?? provider.models[0];
+  const effective: TtsChoice = value ?? { providerId: provider.id, modelId: model.id, voiceId: provider.voices[0].id, languageCode: "" };
+
+  const change = async (next: TtsChoice) => {
     const before = value;
-    setValue(c);
+    setValue(next);
     setError("");
     setSaved("");
     try {
-      await send("/api/settings/tts", "PUT", c);
+      await send("/api/settings/tts", "PUT", next);
       setSaved("Elmentve.");
       router.refresh();
     } catch (e) {
@@ -32,18 +34,47 @@ export function DefaultVoice({ providers, choice }: { providers: PublicTtsProvid
       setError((e as Error).message);
     }
   };
+  // A stored choice from before models and languages existed here is invalid now; replace it with a real one.
+  useEffect(() => {
+    if (!value) change(effective);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="form">
+      {providers.length > 1 && (
+        <label className="field">
+          Szolgáltató
+          <select
+            value={provider.id}
+            onChange={(e) => {
+              const p = providers.find((x) => x.id === e.target.value)!;
+              change({ providerId: p.id, modelId: p.models[0].id, voiceId: p.voices[0].id, languageCode: "" });
+            }}
+          >
+            {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field">
-        Felolvasó hang
-        <select value={toValue(value)} onChange={(e) => change(fromValue(e.target.value)!)}>
-          {!value && <option value="" disabled>Válassz hangot</option>}
-          {providers.map((p) => (
-            <optgroup key={p.id} label={p.name}>
-              {p.voices.map((v) => (
-                <option key={v.id} value={toValue({ providerId: p.id, voiceId: v.id })}>{p.name} / {v.name}</option>
-              ))}
-            </optgroup>
+        Modell
+        <select value={model.id} onChange={(e) => change({ ...effective, providerId: provider.id, modelId: e.target.value, languageCode: "" })}>
+          {provider.models.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.languages.length} nyelv)</option>)}
+        </select>
+      </label>
+      <label className="field">
+        Nyelv
+        <select value={effective.languageCode} onChange={(e) => change({ ...effective, languageCode: e.target.value })}>
+          <option value="">Automatikus (a szöveg alapján)</option>
+          {model.languages.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+        </select>
+        <small>A kiválasztott modell dönti el, milyen nyelveken tud felolvasni; a hang bármelyiken megszólalhat.</small>
+      </label>
+      <label className="field">
+        Hang
+        <select value={effective.voiceId} onChange={(e) => change({ ...effective, voiceId: e.target.value })}>
+          {provider.voices.map((v) => (
+            <option key={v.id} value={v.id}>{v.name}{v.languages.length ? ` (${v.languages.join(", ")})` : ""}</option>
           ))}
         </select>
       </label>
@@ -112,7 +143,7 @@ export function TtsProviderList({ providers }: { providers: PublicTtsProvider[] 
             <li key={p.id}>
               <div className="row-text">
                 <strong>{p.name}</strong>
-                <span>{new URL(p.baseUrl).host}, {p.voices.length} hang{p.hasKey ? "" : ", nincs kulcs"}</span>
+                <span>{new URL(p.baseUrl).host}, {p.voices.length} hang, {p.models.length} modell{p.hasKey ? "" : ", nincs kulcs"}</span>
               </div>
               <button type="button" className="icon-btn" aria-label={`${p.name} szerkesztése`} onClick={() => setEditing(p)}><Icon name="edit" /></button>
               <button type="button" className="icon-btn" aria-label={`${p.name} törlése`} onClick={() => setDeleting(p)}><Icon name="trash" /></button>

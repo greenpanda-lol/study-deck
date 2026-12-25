@@ -5,13 +5,24 @@ import { ApiError } from "./api";
 import { DATA_DIR, db, getMaterial } from "./db";
 import type { Deck } from "./materials";
 
-export type Voice = { id: string; name: string };
-export type TtsProvider = { id: string; name: string; baseUrl: string; apiKey: string; voices: Voice[] };
+/** `languages` are the ones this voice is known to work well in, when the service says; often empty. */
+export type Voice = { id: string; name: string; languages: string[] };
+export type TtsLanguage = { code: string; name: string };
+export type TtsModel = { id: string; name: string; languages: TtsLanguage[] };
+export type TtsProvider = { id: string; name: string; baseUrl: string; apiKey: string; voices: Voice[]; models: TtsModel[] };
 export type PublicTtsProvider = Omit<TtsProvider, "apiKey"> & { hasKey: boolean };
-export type TtsChoice = { providerId: string; voiceId: string };
+/** languageCode is ISO 639-1 (or the model's own code), or "" to let the model detect it from the text. */
+export type TtsChoice = { providerId: string; voiceId: string; modelId: string; languageCode: string };
 
-type Row = { id: string; name: string; base_url: string; api_key: string; voices: string };
-const toProvider = (r: Row): TtsProvider => ({ id: r.id, name: r.name, baseUrl: r.base_url, apiKey: r.api_key, voices: JSON.parse(r.voices) });
+type Row = { id: string; name: string; base_url: string; api_key: string; voices: string; models: string };
+const toProvider = (r: Row): TtsProvider => ({
+  id: r.id,
+  name: r.name,
+  baseUrl: r.base_url,
+  apiKey: r.api_key,
+  voices: JSON.parse(r.voices),
+  models: JSON.parse(r.models),
+});
 
 const listTtsProviders = () => (db().prepare("SELECT * FROM tts_providers ORDER BY created_at, rowid").all() as Row[]).map(toProvider);
 
@@ -26,19 +37,36 @@ export const listPublicTtsProviders = (): PublicTtsProvider[] =>
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
+/** Voices, with the languages each one lists as a label or a verified language (ElevenLabs' /v2/voices, paged). */
 async function fetchVoices(baseUrl: string, apiKey: string): Promise<Voice[]> {
   const manual = " Írd be kézzel a hangok azonosítóját, vagy ellenőrizd a címet.";
-  let res: Response;
-  try {
-    res = await fetch(`${baseUrl}/v1/voices`, { headers: apiKey ? { "xi-api-key": apiKey } : {}, signal: AbortSignal.timeout(20_000) });
-  } catch {
-    throw new ApiError(502, `A szolgáltató nem érhető el.${manual}`);
+  const headers: Record<string, string> = apiKey ? { "xi-api-key": apiKey } : {};
+  const voices: Voice[] = [];
+  let pageToken = "";
+  for (let page = 0; page < 10; page++) {
+    const url = new URL(`${baseUrl}/v2/voices`);
+    url.searchParams.set("page_size", "100");
+    if (pageToken) url.searchParams.set("next_page_token", pageToken);
+    let res: Response;
+    try {
+      res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+    } catch {
+      throw new ApiError(502, `A szolgáltató nem érhető el.${manual}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new ApiError(400, "A szolgáltató elutasította az API-kulcsot.");
+    if (!res.ok) break;
+    const body = await res.json().catch(() => null);
+    for (const v of Array.isArray(body?.voices) ? body.voices : []) {
+      if (typeof v?.voice_id !== "string") continue;
+      const languages = new Set<string>();
+      if (typeof v.labels?.language === "string") languages.add(v.labels.language);
+      for (const vl of Array.isArray(v.verified_languages) ? v.verified_languages : [])
+        if (typeof vl?.language === "string") languages.add(vl.language);
+      voices.push({ id: v.voice_id, name: typeof v.name === "string" ? v.name : v.voice_id, languages: [...languages] });
+    }
+    if (!body?.has_more || typeof body?.next_page_token !== "string") break;
+    pageToken = body.next_page_token;
   }
-  if (res.status === 401 || res.status === 403) throw new ApiError(400, "A szolgáltató elutasította az API-kulcsot.");
-  const body = res.ok ? await res.json().catch(() => null) : null;
-  const voices = (Array.isArray(body?.voices) ? body.voices : []).flatMap((v: Record<string, unknown>) =>
-    typeof v?.voice_id === "string" ? [{ id: v.voice_id, name: typeof v.name === "string" ? v.name : v.voice_id }] : [],
-  );
   if (!voices.length) throw new ApiError(502, `A hangok listája nem kérhető le.${manual}`);
   return voices;
 }
@@ -53,8 +81,35 @@ function parseVoices(raw: string): Voice[] {
       const sp = line.indexOf(" ");
       const id = sp < 0 ? line : line.slice(0, sp);
       const name = sp < 0 ? line : line.slice(sp + 1).trim() || id;
-      return { id, name };
+      return { id, name, languages: [] };
     });
+}
+
+/**
+ * The models this service offers, each with the languages it can read aloud in: the same voice can
+ * speak any of them, so the model (not the voice) is what decides which languages are available.
+ */
+async function fetchModels(baseUrl: string, apiKey: string): Promise<TtsModel[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/v1/models`, {
+      headers: apiKey ? { "xi-api-key": apiKey } : {},
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new ApiError(502, "A szolgáltató nem érhető el. Ellenőrizd a címet.");
+  }
+  if (res.status === 401 || res.status === 403) throw new ApiError(400, "A szolgáltató elutasította az API-kulcsot.");
+  const body = res.ok ? await res.json().catch(() => null) : null;
+  const models = (Array.isArray(body) ? body : []).flatMap((m: Record<string, unknown>) => {
+    if (typeof m?.model_id !== "string" || m.can_do_text_to_speech === false) return [];
+    const languages = (Array.isArray(m.languages) ? m.languages : []).flatMap((l: Record<string, unknown>) =>
+      typeof l?.language_id === "string" ? [{ code: l.language_id, name: typeof l.name === "string" ? l.name : l.language_id }] : [],
+    );
+    return [{ id: m.model_id, name: typeof m.name === "string" ? m.name : m.model_id, languages }];
+  });
+  if (!models.length) throw new ApiError(502, "A modellek listája nem kérhető le. Ellenőrizd a címet.");
+  return models;
 }
 
 /**
@@ -74,26 +129,32 @@ export async function saveTtsProvider(body: Record<string, unknown>, id?: string
 
   const typed = parseVoices(text(body.voices));
   const voices = typed.length ? typed : await fetchVoices(baseUrl, apiKey);
+  const models = await fetchModels(baseUrl, apiKey);
 
   const key = id ?? randomUUID();
   db()
     .prepare(
-      `INSERT INTO tts_providers (id, name, base_url, api_key, voices, created_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name, base_url = excluded.base_url, api_key = excluded.api_key, voices = excluded.voices`,
+      `INSERT INTO tts_providers (id, name, base_url, api_key, voices, models, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, base_url = excluded.base_url, api_key = excluded.api_key, voices = excluded.voices, models = excluded.models`,
     )
-    .run(key, name.slice(0, 80), baseUrl, apiKey, JSON.stringify(voices), Date.now());
+    .run(key, name.slice(0, 80), baseUrl, apiKey, JSON.stringify(voices), JSON.stringify(models), Date.now());
 
-  if (!getTtsChoice()) setTtsChoice({ providerId: key, voiceId: voices[0].id });
+  if (!getTtsChoice()) setTtsChoice({ providerId: key, voiceId: voices[0].id, modelId: models[0].id, languageCode: "" });
   return { id: key };
 }
 
 export const deleteTtsProvider = (id: string) => void db().prepare("DELETE FROM tts_providers WHERE id = ?").run(id);
 
-/** Checks that the chosen voice still exists; returns null when it does not. */
+/** Checks that the chosen voice, model and language still exist; returns null when they do not. */
 export function resolveTtsChoice(c: unknown): TtsChoice | null {
-  const { providerId, voiceId } = (c ?? {}) as Partial<TtsChoice>;
-  if (typeof providerId !== "string" || typeof voiceId !== "string") return null;
-  return getTtsProvider(providerId)?.voices.some((v) => v.id === voiceId) ? { providerId, voiceId } : null;
+  const { providerId, voiceId, modelId, languageCode } = (c ?? {}) as Partial<TtsChoice>;
+  if (typeof providerId !== "string" || typeof voiceId !== "string" || typeof modelId !== "string" || typeof languageCode !== "string") return null;
+  const provider = getTtsProvider(providerId);
+  if (!provider?.voices.some((v) => v.id === voiceId)) return null;
+  const model = provider.models.find((m) => m.id === modelId);
+  if (!model) return null;
+  if (languageCode && !model.languages.some((l) => l.code === languageCode)) return null;
+  return { providerId, voiceId, modelId, languageCode };
 }
 
 export function getTtsChoice(): TtsChoice | null {
@@ -122,7 +183,7 @@ async function speak(choice: TtsChoice, say: string): Promise<Buffer> {
     res = await fetch(`${provider.baseUrl}/v1/text-to-speech/${choice.voiceId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(provider.apiKey && { "xi-api-key": provider.apiKey }) },
-      body: JSON.stringify({ text: say, model_id: "eleven_multilingual_v2" }),
+      body: JSON.stringify({ text: say, model_id: choice.modelId, ...(choice.languageCode && { language_code: choice.languageCode }) }),
       signal: AbortSignal.timeout(2 * 60_000),
     });
   } catch {
