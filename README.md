@@ -1,7 +1,7 @@
 # Study Deck
 
 Saját gépen futó tanulóapp: tantárgyak, azokon belül témakörök, témakörönként feltöltött források.
-Az AI beolvassa a tankönyvoldalakat (szöveg és kivágott ábrák), majd prezentert, prezentációt vagy idővonalat készít belőlük, amelyet az app maga játszik le. A kvíz még készül.
+Az AI beolvassa a tankönyvoldalakat (szöveg és kivágott ábrák), majd prezentert, prezentációt, idővonalat vagy kvízt készít belőlük, amelyet az app maga játszik le.
 
 ## Indítás
 
@@ -44,6 +44,10 @@ A diák ugyanúgy épülnek fel prezentációnál és prezenternél: egy-egy öt
 ## Idővonal
 
 Az események nagy, évszám-szerű dátumokként sorakoznak egy fénylő vízszintes sávon, úgy, hogy önmagában a dátumsor is végigolvasható kattintás nélkül. Egy dátumra kattintva (vagy a nyilakkal lapozva) nyílik ki a hozzá tartozó magyarázat, és ha az esemény okozott valamit, az is megjelenik, hogy mi következik belőle. Átlendülve a sávon a kurzor alatti dátumok dinamikusan kiemelkednek.
+
+## Kvíz
+
+Feleletválasztós kérdések, egyszerre egy. Generáláskor megadható a kérdések száma és a nehézség. Claude-dal (MCP-n keresztül) kérve ezeket a Claude kérdezi meg a diáktól, mielőtt elkészíti.
 
 ## Felolvasás
 

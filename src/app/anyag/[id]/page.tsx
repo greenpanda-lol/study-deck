@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cover } from "@/components/notebook";
 import { Player, type PlayerFigure } from "@/components/player";
+import { Quiz } from "@/components/quiz";
 import { Timeline } from "@/components/timeline";
 import { getHead, headFor } from "@/lib/avatars";
 import { getMaterial, getPage, getProject, getSubject, listReadings } from "@/lib/db";
 import { figureUrl } from "@/lib/figure-url";
-import { type Deck, type Timeline as TimelineData, topicFigures } from "@/lib/materials";
+import { type Deck, type Quiz as QuizData, type Timeline as TimelineData, topicFigures } from "@/lib/materials";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -42,6 +43,15 @@ export default async function MaterialPage({ params }: Props) {
     return (
       <main style={cover(getSubject(project.subject_id)!.color)}>
         <Timeline title={material.title} events={events} figures={figureMap(project.id, used)} backHref={backHref} />
+      </main>
+    );
+  }
+
+  if (material.type === "kviz") {
+    const { questions } = JSON.parse(material.data) as Pick<QuizData, "questions">;
+    return (
+      <main style={cover(getSubject(project.subject_id)!.color)}>
+        <Quiz title={material.title} questions={questions} backHref={backHref} />
       </main>
     );
   }

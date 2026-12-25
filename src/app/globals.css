@@ -464,8 +464,8 @@ label.type { cursor: pointer; }
   .pr-arm, .pr-fore { transition: none; }
 }
 
-/* The timeline: a row of clickable, connected dates, with the selected one open below. */
-.timeline { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+/* The timeline: a row of clickable, connected dates, with the selected one open below. It covers the app frame, like the player. */
+.timeline { position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
 .timeline-rail { position: relative; flex: none; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; --mx: 50%; }
 .timeline-spine, .timeline-glow { position: absolute; left: 0; right: 0; top: 4.5rem; height: 2px; pointer-events: none; }
 .timeline-spine { background: var(--line); }
@@ -566,6 +566,34 @@ label.type { cursor: pointer; }
 }
 .timeline-consequence strong { color: var(--cover); }
 @media (min-width: 40rem) { .timeline-track { justify-content: center; } }
+
+.quiz-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+
+/* The quiz: one multiple-choice question at a time, with immediate feedback and a final score. It covers the app frame, like the player. */
+.quiz { position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
+.quiz-stage { flex: 1; min-height: 0; display: flex; overflow-y: auto; }
+.quiz-body { width: 100%; max-width: 44rem; margin: auto; padding: 1.25rem calc(env(safe-area-inset-right) + 1.25rem) 2rem calc(env(safe-area-inset-left) + 1.25rem); animation: arrive .25s ease-out; }
+.quiz-body h1 { font-size: clamp(1.375rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 1.5rem; }
+.quiz-options { display: grid; gap: .625rem; }
+.quiz-option {
+  padding: .875rem 1.125rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface);
+  color: var(--ink); font: inherit; font-size: 1.0625rem; text-align: left; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.quiz-option:not(:disabled):hover { border-color: var(--cover); background: color-mix(in srgb, var(--cover) 8%, var(--surface)); }
+.quiz-option:disabled { cursor: default; }
+.quiz-option[data-state="muted"] { opacity: .5; }
+.quiz-option[data-state="correct"] { border-color: #2e9e52; background: color-mix(in srgb, #2e9e52 16%, var(--surface)); }
+.quiz-option[data-state="wrong"] { border-color: #d6453d; background: color-mix(in srgb, #d6453d 16%, var(--surface)); }
+.quiz-feedback { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px dashed var(--line); animation: arrive .2s ease-out; }
+.quiz-feedback p { display: flex; align-items: center; gap: .5rem; margin: 0 0 1rem; font-size: 1.0625rem; }
+.quiz-feedback .icon { flex: none; width: 1.25rem; height: 1.25rem; }
+.quiz-feedback[data-correct="true"] p { color: #2e9e52; }
+.quiz-feedback[data-correct="false"] p { color: #d6453d; }
+.quiz-feedback p span { color: var(--ink); font-weight: 400; }
+.quiz-result { margin: auto; text-align: center; }
+.quiz-result strong { display: block; font: 700 clamp(2.5rem, 2rem + 4vw, 5rem)/1.05 var(--display); background: linear-gradient(135deg, var(--cover), color-mix(in srgb, var(--cover) 55%, var(--ink))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.quiz-result p { margin: .5rem 0 1.5rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .quiz-body, .quiz-feedback { animation: none; } }
 
 .modal {
   width: 100%; max-width: 30rem; max-height: 92dvh; padding: 0; overflow-y: auto; overscroll-behavior: contain;

@@ -20,9 +20,12 @@ const TYPES = [
   ["prezenter", "Prezenter", "Végigvezet az anyagon, és közben mutatja, miről beszél."],
   ["prezentacio", "Prezentáció", "Diák a források szövegéből és ábráiból."],
   ["idovonal", "Idővonal", "Kattintható események időrendben."],
+  ["kviz", "Kvíz", "Feleletválasztós kérdések a feltöltött anyagból."],
 ] as const;
-const PLANNED = [
-  ["kviz", "Kvíz", "Kérdések a feltöltött anyagból."],
+const DIFFICULTIES = [
+  ["konnyu", "Könnyű"],
+  ["kozepes", "Közepes"],
+  ["nehez", "Nehéz"],
 ] as const;
 
 type MaterialRow = Omit<Material, "data"> & { has_reading: 0 | 1 };
@@ -238,6 +241,8 @@ function Create({
   const [type, setType] = useState<MaterialType>("prezenter");
   const [choice, setChoice] = useState(generator);
   const [tts, setTts] = useState(false);
+  const [count, setCount] = useState(10);
+  const [difficulty, setDifficulty] = useState<(typeof DIFFICULTIES)[number][0]>("kozepes");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -247,7 +252,13 @@ function Create({
     setBusy(true);
     setError("");
     try {
-      await send(`/api/projects/${projectId}/materials`, "POST", { type, note: new FormData(form).get("note"), tts, ...choice });
+      await send(`/api/projects/${projectId}/materials`, "POST", {
+        type,
+        note: new FormData(form).get("note"),
+        tts,
+        ...(type === "kviz" ? { count, difficulty } : {}),
+        ...choice,
+      });
       router.refresh();
       onStarted();
     } catch (err) {
@@ -269,13 +280,21 @@ function Create({
               <span><strong>{name}</strong><span>{text}</span></span>
             </label>
           ))}
-          {PLANNED.map(([id, name, text]) => (
-            <div key={id} className="type" data-off>
-              <Icon name={id} />
-              <span><strong>{name} (készül)</strong><span>{text}</span></span>
-            </div>
-          ))}
         </fieldset>
+        {type === "kviz" && (
+          <div className="quiz-settings">
+            <label className="field">
+              Kérdések száma
+              <input type="number" min={1} max={60} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            </label>
+            <label className="field">
+              Nehézség
+              <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}>
+                {DIFFICULTIES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
         <label className="field">
           Mire figyeljen? (nem kötelező)
           <textarea name="note" rows={2} maxLength={2000} placeholder="Pl. az évszámok legyenek hangsúlyosak" />
@@ -284,7 +303,7 @@ function Create({
           <>
             <ModelSelect label="Modell" providers={providers} value={choice} onChange={setChoice} />
             {!ready && <p className="muted small">{reading ? "A források beolvasása után indítható." : "Előbb tölts fel és olvass be legalább egy forrást."}</p>}
-            {ttsReady && type !== "idovonal" && (
+            {ttsReady && type !== "idovonal" && type !== "kviz" && (
               <label className="check">
                 <input type="checkbox" checked={tts} onChange={(e) => setTts(e.target.checked)} />
                 Felolvasás (text-to-speech) készítése is

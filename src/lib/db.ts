@@ -206,7 +206,7 @@ export type Figure = {
   description: string;
   labels: { text: string; x: number; y: number }[];
 };
-export type MaterialType = "prezenter" | "prezentacio" | "idovonal";
+export type MaterialType = "prezenter" | "prezentacio" | "idovonal" | "kviz";
 export type Material = {
   id: string;
   project_id: string;
