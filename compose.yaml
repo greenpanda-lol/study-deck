@@ -1,0 +1,11 @@
+services:
+  study-deck:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - study-data:/data
+    restart: unless-stopped
+
+volumes:
+  study-data:
