@@ -23,6 +23,14 @@ A Beállítások › AI modell oldalon:
 - **Instrukciók:** külön szerkeszthető instrukció a képbeolvasáshoz és az anyagkészítéshez. A beolvasási instrukció mondja meg, mi kerüljön az oldalak szövegébe (például a feladatok és a táblázatok kimaradjanak); a Claude is ezt követi MCP-n keresztül.
 - **Claude (MCP):** az app MCP-szervere a `/api/mcp` címen érhető el. A számítógépes Claude app és a Claude Code beállítását az oldal kimásolhatóan mutatja.
 
+## Prezenter
+
+A prezenterben egy öltönyös alak mondja el az anyagot: szövegbuborékban beszél, váltogatja a kéztartását, és egy mutatóval rámutat arra, amiről éppen szó van — a diák szövegére, egy listapontra, vagy az ábra megfelelő részére.
+
+A feje annak a logója, aki az anyagot készítette. A logókat a **Beállítások → Megjelenítés** oldalon lehet feltölteni, vagy kézzel bemásolni PNG-ként a `data/avatars` mappába: a fájl neve a készítő nevének csupa kisbetűs, ékezet és szóköz nélküli alakja (`claude.png`, `deepseek.png`). Logó nélkül egy beépített fej jelenik meg. Ugyanitt állítható be az is, hogy mindig ugyanaz a logó legyen, vagy ne legyen alak, csak a buborék.
+
+Felolvasás (text-to-speech) nincs bekötve. Minden lépéshez tartozik a kimondandó mondat (`say`), így később egy helyen, a `src/components/player.tsx`-ben hozzáadható.
+
 ## Fejlesztés
 
 Node 24 vagy újabb kell.

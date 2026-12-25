@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cover } from "@/components/notebook";
 import { Player, type PlayerFigure } from "@/components/player";
+import { getHead, headFor } from "@/lib/avatars";
 import { getMaterial, getPage, getProject, getSubject } from "@/lib/db";
 import { figureUrl } from "@/lib/figure-url";
 import { type Deck, topicFigures } from "@/lib/materials";
@@ -32,7 +33,14 @@ export default async function MaterialPage({ params }: Props) {
   }
   return (
     <main style={cover(getSubject(project.subject_id)!.color)}>
-      <Player title={material.title} slides={slides} figures={figures} backHref={`/temakor/${project.id}`} />
+      <Player
+        title={material.title}
+        slides={slides}
+        figures={figures}
+        backHref={`/temakor/${project.id}`}
+        head={headFor(material.origin)}
+        withFigure={getHead() !== "none"}
+      />
     </main>
   );
 }

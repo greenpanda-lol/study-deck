@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Deck } from "@/lib/materials";
 import { Icon } from "./icons";
+import { Presenter, poseFor } from "./presenter";
 
 type Slide = Deck["slides"][number];
 type Target = NonNullable<Slide["steps"][number]["target"]>;
@@ -13,7 +14,18 @@ export type PlayerFigure = { src: string; caption: string; ratio: number; labels
 /** Slides may use **bold** and nothing else. */
 const rich = (s: string) => s.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
 
-export function Player({ title, slides, figures, backHref }: { title: string; slides: Slide[]; figures: Record<string, PlayerFigure>; backHref: string }) {
+type PlayerProps = {
+  title: string;
+  slides: Slide[];
+  figures: Record<string, PlayerFigure>;
+  backHref: string;
+  /** The head of the figure: a logo, or null for the built-in one. */
+  head: string | null;
+  /** False hides the figure, leaving only the speech bubble. */
+  withFigure: boolean;
+};
+
+export function Player({ title, slides, figures, backHref, head, withFigure }: PlayerProps) {
   const [at, setAt] = useState({ slide: 0, step: 0 });
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -59,8 +71,9 @@ export function Player({ title, slides, figures, backHref }: { title: string; sl
     return () => watch.disconnect();
   }, [slide, target, figures]);
 
+  // Reading the step aloud would start here: step.say holds the sentence.
   return (
-    <div className="player">
+    <div className="player" data-figure={withFigure}>
       <header className="player-bar">
         <Link className="icon-btn" href={backHref} aria-label="Bezárás"><Icon name="close" /></Link>
         <span className="player-title">{title}</span>
@@ -86,11 +99,16 @@ export function Player({ title, slides, figures, backHref }: { title: string; sl
           )}
         </div>
       </div>
-      <footer className="player-foot">
-        <button type="button" className="step-btn" onClick={() => go(-1)} disabled={first} aria-label="Vissza"><Icon name="back" /></button>
+      <div className="presenter">
         {step ? <p className="bubble" aria-live="polite" key={`${at.slide}-${at.step}`}>{rich(step.say)}</p> : <span className="bubble-gap" />}
-        <button type="button" className="step-btn" onClick={() => go(1)} disabled={last} aria-label="Tovább"><Icon name="chevron" /></button>
-      </footer>
+        {withFigure && (
+          <div className="presenter-stand">
+            <Presenter pose={poseFor(at.slide, at.step, !!target)} head={head} talking={`${at.slide}-${at.step}`} />
+          </div>
+        )}
+      </div>
+      <button type="button" className="step-btn nav-back" onClick={() => go(-1)} disabled={first} aria-label="Vissza"><Icon name="back" /></button>
+      <button type="button" className="step-btn nav-next" onClick={() => go(1)} disabled={last} aria-label="Tovább"><Icon name="chevron" /></button>
     </div>
   );
 }
