@@ -11,6 +11,14 @@ docker compose up -d --build
 
 Ezután: `http://<a szerver címe>:3000`. Minden adat a `study-data` kötetben van (`/data`): az SQLite-adatbázis és a feltöltött fájlok.
 
+Ha a `compose.yaml`-ban a `/data`-t egy konkrét host mappára kötöd (bind mount) a named volume helyett, azt a mappát előre tedd a konténerben futó `node` felhasználóé (uid/gid 1000) mellé írhatóvá, különben a konténer induláskor jogosultsági hibával leáll:
+
+```
+chown -R 1000:1000 <a host mappa, amit /data-ra kötsz>
+```
+
+Vagy állítsd be a `compose.yaml`-ban a `user: "<uid>:<gid>"`-t a mappa tényleges tulajdonosára.
+
 **Nincs bejelentkezés.** Csak megbízható helyi hálózaton vagy VPN mögött futtasd, az internetre ne tedd ki. A megadott API-kulcsok titkosítás nélkül kerül az adatbázisba.
 
 iPhone-on: Safari → Megosztás → Főképernyőhöz adás.
