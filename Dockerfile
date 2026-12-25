@@ -8,12 +8,14 @@ RUN npm run build
 
 FROM node:24-alpine
 WORKDIR /app
+RUN apk add --no-cache su-exec
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 DATA_DIR=/data
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-RUN mkdir /data && chown node:node /data
-USER node
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN mkdir /data && chown node:node /data && chmod +x /usr/local/bin/docker-entrypoint.sh
 VOLUME /data
 EXPOSE 3000
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "server.js"]
