@@ -70,6 +70,7 @@ const UI = {
   speaker: <path d="M4 9.500h3.500L13 5.500v13L7.500 14.500H4zM16.500 8.500c1.300 1.200 1.300 6.200 0 7.400M19 6c2.800 2.700 2.800 9.300 0 12" />,
   play: <path d="M6 4.500 19 12 6 19.500z" />,
   pause: <path d="M6 4.500h4v15H6zM14 4.500h4v15h-4z" />,
+  autoplay: <path d="M6 4.500 19 12 6 19.500M18.500 8.500 21 11M21 11l2.500-2.500M21 11v5" />,
 };
 
 function Svg({ children }: { children: ReactNode }) {

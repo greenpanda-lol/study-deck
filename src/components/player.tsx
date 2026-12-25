@@ -34,6 +34,7 @@ type PlayerProps = {
 export function Player({ title, slides, figures, backHref, head, withFigure, materialId, audioStatus, audioError }: PlayerProps) {
   const [at, setAt] = useState({ slide: 0, step: 0 });
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [autoAdvance, setAutoAdvance] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const slide = slides[at.slide];
@@ -78,7 +79,9 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
   }, [slide, target, figures]);
 
   const audioUrl = step && audioStatus === "done" ? `/api/materials/${materialId}/speech/${at.slide}-${at.step}` : null;
-  const [playing, progress, toggleAudio] = useSpeech(audioUrl);
+  const [playing, progress, toggleAudio] = useSpeech(audioUrl, autoAdvance && !last ? () => {
+    setTimeout(() => go(1), 1500);
+  } : undefined);
 
   return (
     <div className="player" data-figure={withFigure}>
@@ -126,6 +129,9 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
                   <Icon name={playing ? "pause" : "play"} />
                 </button>
                 <span className="bubble-progress" aria-hidden="true"><span style={{ "--p": progress } as React.CSSProperties} /></span>
+                <button type="button" className="icon-btn bubble-auto" onClick={() => setAutoAdvance(!autoAdvance)} aria-label={autoAdvance ? "Automatikus váltás ki" : "Automatikus váltás be"} data-active={autoAdvance}>
+                  <Icon name="autoplay" />
+                </button>
               </>
             )}
           </div>
@@ -143,7 +149,7 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
 }
 
 /** Plays `url` from the start whenever it changes, and reports progress for the bubble's underline. */
-function useSpeech(url: string | null): [boolean, number, () => void] {
+function useSpeech(url: string | null, onEnd?: () => void): [boolean, number, () => void] {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -158,9 +164,10 @@ function useSpeech(url: string | null): [boolean, number, () => void] {
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("play", () => setPlaying(true));
     a.addEventListener("pause", () => setPlaying(false));
+    if (onEnd) a.addEventListener("ended", onEnd);
     a.play().catch(() => {});
-    return () => { a.pause(); a.removeEventListener("timeupdate", onTime); };
-  }, [url]);
+    return () => { a.pause(); a.removeEventListener("timeupdate", onTime); if (onEnd) a.removeEventListener("ended", onEnd); };
+  }, [url, onEnd]);
 
   const toggle = useCallback(() => {
     const a = audio.current;
