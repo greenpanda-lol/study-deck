@@ -358,10 +358,11 @@ label.type { cursor: pointer; }
 .bubble-gap { flex: 1; min-height: 5.5rem; }
 .player[data-figure="true"] .bubble::before { content: ""; position: absolute; left: -.55rem; top: 1.75rem; width: 1.125rem; height: 1.25rem; background: inherit; clip-path: polygon(100% 0, 100% 100%, 0 40%); }
 .bubble[data-audio="true"] { padding-bottom: 1.75rem; }
-.bubble-play, .bubble-auto { position: absolute; top: .5rem; width: 2rem; height: 2rem; background: color-mix(in srgb, var(--cover) 22%, var(--surface)); color: var(--ink); }
+.bubble-play, .bubble-auto { position: absolute; top: .5rem; z-index: 1; width: 2rem; height: 2rem; background: color-mix(in srgb, var(--cover) 22%, var(--surface)); color: var(--ink); border: 0; border-radius: .5rem; cursor: pointer; transition: background .2s, color .2s; }
 .bubble-play { right: .5rem; }
-.bubble-auto { right: 2.75rem; transition: background .2s, color .2s; }
+.bubble-auto { right: 2.75rem; }
 .bubble-auto[data-active="true"] { background: color-mix(in srgb, var(--cover) 65%, var(--surface)); color: #fff; }
+.bubble-play:hover, .bubble-auto:hover { background: color-mix(in srgb, var(--cover) 32%, var(--surface)); color: var(--ink); }
 .bubble-play .icon, .bubble-auto .icon { width: 1rem; height: 1rem; }
 .bubble-progress { position: absolute; left: 1.125rem; right: 1.125rem; bottom: .625rem; height: .1875rem; border-radius: .125rem; background: var(--line); overflow: hidden; }
 .bubble-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--cover); }

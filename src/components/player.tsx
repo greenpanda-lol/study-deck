@@ -137,13 +137,13 @@ export function Player({ title, slides, figures, backHref, head, withFigure, mat
             <p aria-live="polite">{rich(step.say)}</p>
             {audioUrl && (
               <>
+                <button type="button" className="icon-btn bubble-auto" onClick={() => setAutoAdvance(!autoAdvance)} aria-label={autoAdvance ? "Automatikus váltás ki" : "Automatikus váltás be"} data-active={autoAdvance}>
+                  <Icon name="autoplay" />
+                </button>
                 <button type="button" className="icon-btn bubble-play" onClick={toggleAudio} aria-label={playing ? "Szünet" : "Lejátszás"}>
                   <Icon name={playing ? "pause" : "play"} />
                 </button>
                 <span className="bubble-progress" aria-hidden="true"><span style={{ "--p": progress } as React.CSSProperties} /></span>
-                <button type="button" className="icon-btn bubble-auto" onClick={() => setAutoAdvance(!autoAdvance)} aria-label={autoAdvance ? "Automatikus váltás ki" : "Automatikus váltás be"} data-active={autoAdvance}>
-                  <Icon name="autoplay" />
-                </button>
               </>
             )}
           </div>
