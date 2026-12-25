@@ -49,6 +49,10 @@ Az események nagy, évszám-szerű dátumokként sorakoznak egy fénylő vízsz
 
 Feleletválasztós kérdések, egyszerre egy. Generáláskor megadható a kérdések száma és a nehézség. Claude-dal (MCP-n keresztül) kérve ezeket a Claude kérdezi meg a diáktól, mielőtt elkészíti.
 
+## PowerPoint
+
+Claude-dal (MCP-n keresztül) kérve egy igazi, letölthető `.pptx` fájlt is el lehet készíttetni, úgy, ahogy Claude amúgy is szokott. Ez nem helyettesíti a prezentert vagy a prezentációt — azok továbbra is az appban játszódnak le —, csak egy extra, levetíthető másolat.
+
 ## Felolvasás
 
 Nem kötelező: enélkül is működik minden, csak hang nélkül.

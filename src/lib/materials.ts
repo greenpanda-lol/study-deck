@@ -166,7 +166,13 @@ export function saveMaterial(m: { id?: string; projectId: string; type: Material
   return key;
 }
 
-export const TYPE_NAMES: Record<MaterialType, string> = { prezenter: "Prezenter", prezentacio: "Prezentáció", idovonal: "Idővonal", kviz: "Kvíz" };
+export const TYPE_NAMES: Record<MaterialType, string> = {
+  prezenter: "Prezenter",
+  prezentacio: "Prezentáció",
+  idovonal: "Idővonal",
+  kviz: "Kvíz",
+  pptx: "PowerPoint",
+};
 
 const QUIZ_DIFFICULTY_TEXT: Record<QuizDifficulty, string> = {
   konnyu: "easy, straightforward recall",

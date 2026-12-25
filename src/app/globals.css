@@ -595,6 +595,13 @@ label.type { cursor: pointer; }
 .quiz-result p { margin: .5rem 0 1.5rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .quiz-body, .quiz-feedback { animation: none; } }
 
+/* A downloadable extra file, like the PowerPoint: a small centered card, not a player. */
+.pptx-view { position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
+.pptx-card { display: grid; justify-items: center; gap: .5rem; max-width: 24rem; margin: auto; padding: 1.25rem; text-align: center; }
+.pptx-card .icon { width: 3.5rem; height: 3.5rem; color: var(--cover); margin-bottom: .5rem; }
+.pptx-card h1 { margin: 0; }
+.pptx-card .btn { margin-top: .75rem; }
+
 .modal {
   width: 100%; max-width: 30rem; max-height: 92dvh; padding: 0; overflow-y: auto; overscroll-behavior: contain;
   border: 0; border-radius: 1rem; background: var(--surface); color: var(--ink);

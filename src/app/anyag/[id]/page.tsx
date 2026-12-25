@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/icons";
 import { cover } from "@/components/notebook";
 import { Player, type PlayerFigure } from "@/components/player";
 import { Quiz } from "@/components/quiz";
@@ -8,6 +10,8 @@ import { getHead, headFor } from "@/lib/avatars";
 import { getMaterial, getPage, getProject, getSubject, listReadings } from "@/lib/db";
 import { figureUrl } from "@/lib/figure-url";
 import { type Deck, type Quiz as QuizData, type Timeline as TimelineData, topicFigures } from "@/lib/materials";
+
+const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -52,6 +56,25 @@ export default async function MaterialPage({ params }: Props) {
     return (
       <main style={cover(getSubject(project.subject_id)!.color)}>
         <Quiz title={material.title} questions={questions} backHref={backHref} />
+      </main>
+    );
+  }
+
+  if (material.type === "pptx") {
+    const { bytes } = JSON.parse(material.data) as { bytes: number };
+    return (
+      <main style={cover(getSubject(project.subject_id)!.color)}>
+        <div className="pptx-view">
+          <header className="player-bar">
+            <Link className="icon-btn" href={backHref} aria-label="Bezárás"><Icon name="close" /></Link>
+          </header>
+          <div className="pptx-card">
+            <Icon name="pptx" />
+            <h1>{material.title}</h1>
+            <p className="muted">PowerPoint (.pptx) · {fileSize(bytes)}</p>
+            <a className="btn" href={`/api/materials/${material.id}/file`} download>Letöltés</a>
+          </div>
+        </div>
       </main>
     );
   }
